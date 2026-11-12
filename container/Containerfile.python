@@ -20,4 +20,6 @@ RUN python3 -m pip install --upgrade --root-user-action=ignore \
     plotly \
     pandas-stubs \
     scipy-stubs \
-    types-PyYAML
+    types-PyYAML \
+    ruff \
+    prospector
