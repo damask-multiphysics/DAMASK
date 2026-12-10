@@ -24,11 +24,13 @@ authors:
 affiliations:
 - name: Department of Computer Science, KU Leuven, Celestijnenlaan 200a, 3001 Leuven, Belgium
   index: 1
+  ror: 05f950310
 - name: Department of Materials Engineering, KU Leuven, Kasteelpark Arenberg 44, 3001 Leuven, Belgium
   index: 2
+  ror: 05f950310
 - name: United Kingdom Atomic Energy Authority, Culham Campus, Abingdon, OX14 3DB, UK
   index: 3
-
+  ror: 0361bwx64
 bibliography: paper.bib
 
 date: 26 August 2026
