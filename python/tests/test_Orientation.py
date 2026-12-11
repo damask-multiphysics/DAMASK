@@ -14,6 +14,7 @@ from damask import util
 from damask import grid
 from damask import tensor
 from damask import _crystal
+from damask import _orientation
 
 crystal_families = set(_crystal.lattice_symmetries.values())
 
@@ -264,6 +265,82 @@ def test_disorientation(np_rng,family,N):
                                   .misorientation(p[n].equivalent[ops[n][1]])
                                   .as_quaternion())
 
+def disorientation_full_search(o,other):
+    """Reference: exhaustive search over all N^2 equivalents (same crystal family)."""
+    blend = util.shapeblender( o.shape,other.shape)
+    s_m   = util.shapeshifter( o.shape,blend,mode='right')
+    s_o   = util.shapeshifter(other.shape,blend,mode='left')
+
+    s =     o.broadcast_to(s_m).equivalent
+    e = other.broadcast_to(s_o).equivalent
+
+    r_  = s[:,np.newaxis,...].misorientation(e[np.newaxis,:,...])
+    _r  = ~r_
+    shp = r_.shape[2:]
+
+    forward = r_.in_disorientation_FZ()
+    reverse = _r.in_disorientation_FZ()
+    ok  = forward | reverse
+    ok &= (np.cumsum(ok.reshape((-1,*shp)),axis=0) == 1).reshape(ok.shape)
+    r = np.where(np.any((ok&forward)[...,np.newaxis],axis=(0,1),keepdims=True),
+                 r_.quaternion,
+                 _r.quaternion)
+    loc  = np.where(ok)
+    sort = 0 if len(loc) == 2 else np.lexsort(loc[:1:-1])
+
+    return r[ok][sort].reshape((*shp,4)),(np.vstack(loc[:2]).T)[sort].reshape((*shp,2))
+
+
+@pytest.mark.parametrize('family',crystal_families)
+@pytest.mark.parametrize('shapes',[[None,None],
+                                   [None,7],
+                                   [5,None],
+                                   [(1,),(5,)],
+                                   [[2,3,4],[2,3,4]],
+                                   [[2,3],[3,4]],
+                                   [[3,4],[4,5]],
+                                   [[2,1,3],[3,2]],
+                                   [1000,1000]])
+def test_disorientation_matches_full_search(np_rng,family,shapes):
+    o = Orientation.from_random(family=family,shape=shapes[0],rng=np_rng)
+    p = Orientation.from_random(family=family,shape=shapes[1],rng=np_rng)
+
+    d,ops = o.disorientation(p,return_operators=True)
+    quaternion,operators = disorientation_full_search(o,p)
+
+    assert d.shape == quaternion.shape[:-1] == ops.shape[:-1]
+    assert np.allclose(d.quaternion,quaternion)
+    assert (ops == operators).all()
+
+@pytest.mark.parametrize('family',crystal_families)
+@pytest.mark.parametrize('N',[1,10])
+def test_disorientation_smallest_angle(assert_allclose,np_rng,family,N):
+    o = Orientation.from_random(family=family,shape=N,rng=np_rng)
+    p = Orientation.from_random(family=family,shape=N,rng=np_rng)
+
+    angles = o.equivalent[:,np.newaxis].misorientation_angle(p.equivalent[np.newaxis,:])
+    angles = angles.reshape((-1,N))
+
+    assert_allclose(o.disorientation(p).as_axis_angle(pair=True)[1],
+                    angles.min(axis=0),
+                    atol=1e-7,rtol=0)
+
+@pytest.mark.parametrize('family',crystal_families)
+def test_disorientation_boundary_of_FZ(family):
+    # rotations by multiples of 15 degrees about low-index axes include
+    # ambiguous cases with several equivalents of smallest angle
+    axes   = np.array([[0,0,1],[1,0,0],[0,1,0],[1,1,0],[1,1,1],[1,0,1],[0,1,1],[1,-1,0]])
+    angles = np.radians(np.arange(0,180,15))
+    rot    = Rotation.from_axis_angle(np.array([[*(x/np.linalg.norm(x)),a] for x in axes for a in angles]))
+    o = Orientation(rotation=np.tile([1.,0.,0.,0.],(len(rot),1)),family=family)
+    p = Orientation(rotation=rot,family=family)
+
+    d,ops = o.disorientation(p,return_operators=True)
+    quaternion,operators = disorientation_full_search(o,p)
+
+    assert np.allclose(d.quaternion,quaternion)
+    assert (ops == operators).all()
+
 @pytest.mark.parametrize('family',crystal_families)
 def test_disorientation360(assert_allclose,family):
     o_1 = Orientation(Rotation(),family=family)
@@ -297,14 +374,172 @@ def test_shape_blending(np_rng,shapes):
     composition = o_1*o_2
     assert angle.shape == full.shape == composition.shape == blend
 
-def test_disorientation_invalid(np_rng):
-    a,b = np_rng.choice(list(crystal_families),2,False)
-    o_1 = Orientation.from_random(family=a,rng=np_rng)
-    o_2 = Orientation.from_random(family=b,rng=np_rng)
-    with pytest.raises(NotImplementedError):
-        o_1.disorientation(o_2)
-    with pytest.raises(NotImplementedError):
-        o_1.disorientation_angle(o_2)
+family_pairs = list(itertools.permutations(sorted(crystal_families),2))
+
+@pytest.mark.parametrize('families',family_pairs)
+@pytest.mark.parametrize('N',[1,12])
+def test_disorientation_mixed_symmetry(assert_allclose,np_rng,families,N):
+    a,b = families
+    o = Orientation.from_random(family=a,shape=N,rng=np_rng)
+    p = Orientation.from_random(family=b,shape=N,rng=np_rng)
+
+    d,ops = o.disorientation(p,return_operators=True)
+
+    assert d.family == a
+    angles = o.equivalent[:,np.newaxis].misorientation_angle(p.equivalent[np.newaxis,:]).reshape((-1,N))
+    assert_allclose(d.as_axis_angle(pair=True)[1],angles.min(axis=0),atol=1e-7,rtol=0)
+    for n in range(N):
+        assert np.allclose(d[n].as_quaternion(),
+                           (o[n].equivalent[ops[n][0]]*~p[n].equivalent[ops[n][1]]).as_quaternion())
+
+@pytest.mark.parametrize('families',family_pairs)
+@pytest.mark.parametrize('left,right',[
+                                       ((2,3,2),(2,3,2)),
+                                       ((2,2),(4,4)),
+                                       ((3,1),(1,3)),
+                                       (None,(3,)),
+                                       ((3,),None),
+                                      ])
+def test_disorientation_mixed_symmetry_blending(np_rng,families,left,right):
+    o = Orientation.from_random(family=families[0],shape=left,rng=np_rng)
+    p = Orientation.from_random(family=families[1],shape=right,rng=np_rng)
+    blend = util.shapeblender(o.shape,p.shape)
+    d = o.disorientation(p)
+    assert d.shape == blend
+    for loc in np_rng.integers(0,blend,(10,len(blend))):
+        l = () if  left is None else tuple(np.minimum(np.array(left )-1,loc[:len(left)]))
+        r = () if right is None else tuple(np.minimum(np.array(right)-1,loc[-len(right):]))
+        assert o[l].disorientation(p[r]).isclose(d[tuple(loc)])
+
+@pytest.mark.parametrize('families',family_pairs)
+@pytest.mark.parametrize('shapes',[[None,None],
+                                   [[2,3,4],[2,3,4]],
+                                   [[3,4],[4,3]],
+                                   [1000,1000]])
+def test_disorientation_mixed_symmetry_angle(assert_allclose,np_rng,families,shapes):
+    o_1 = Orientation.from_random(shape=shapes[0],family=families[0],rng=np_rng)
+    o_2 = Orientation.from_random(shape=shapes[1],family=families[1],rng=np_rng)
+    full = o_1.disorientation(o_2).as_axis_angle(pair=True)[1]
+    assert_allclose(o_1.disorientation_angle(o_2),full,atol=1e-7,rtol=0)
+    if shapes[0] == shapes[1]:                                                                      # swapped arguments blend differently otherwise
+        assert_allclose(o_2.disorientation_angle(o_1),full,atol=1e-7,rtol=0)
+
+@pytest.mark.parametrize('families',family_pairs)
+def test_disorientation_mixed_symmetry_equivalents(assert_allclose,np_rng,families):
+    a,b = families
+    o = Orientation.from_random(family=a,shape=20,rng=np_rng)
+    p = Orientation.from_random(family=b,shape=20,rng=np_rng)
+    ref = o.disorientation_angle(p)
+    # result is invariant to symmetrically equivalent descriptions of either crystal
+    sym_o = o.symmetry_operations[np_rng.integers(len(o.symmetry_operations),size=20)]
+    sym_p = p.symmetry_operations[np_rng.integers(len(p.symmetry_operations),size=20)]
+    assert_allclose(o.copy(sym_o*o).disorientation_angle(p.copy(sym_p*p)),ref,atol=1e-7,rtol=0)
+
+@pytest.mark.parametrize('families',family_pairs)
+def test_disorientation_mixed_symmetry_zero(assert_allclose,families):
+    o = Orientation(family=families[0])
+    p = Orientation(family=families[1])
+    assert_allclose(o.disorientation_angle(p),0.,atol=1e-7,rtol=0)
+    assert_allclose(o.disorientation(p).as_axis_angle(pair=True)[1],0.,atol=1e-7,rtol=0)
+
+def test_disorientation_mixed_symmetry_near_tie(assert_allclose):
+    # two equivalents differ by less than 1e-6 in the scalar part of their quaternion:
+    # the one with the smallest angle has to be selected
+    o = Orientation([0.1554982986338419,0.6025450620788079,0.6366259994998249,-0.45548552561774686],
+                    family='tetragonal')
+    p = Orientation([0.5174769814262847,-0.04496763669031155,-0.6981559226625718,-0.49272080633519183],
+                    family='orthorhombic')
+    smallest = o.equivalent[:,np.newaxis].misorientation_angle(p.equivalent[np.newaxis,:]).min()
+    assert_allclose(o.disorientation_angle(p),smallest,atol=1e-10,rtol=0)
+    assert_allclose(p.disorientation_angle(o),smallest,atol=1e-10,rtol=0)
+
+def group(generators):
+    G = [np.eye(3)]
+    changed = True
+    while changed:
+        changed = False
+        for g in list(G):
+            for h in generators:
+                n = g@h
+                if not any(np.allclose(n,x) for x in G):
+                    G.append(n)
+                    changed = True
+    return np.array(G)
+
+def test_disorientation_cubic_hexagonal_independent(assert_allclose,np_rng):
+    """Compare with brute force on rotation matrices and symmetry groups generated independently."""
+    Rz = lambda t: np.array([[np.cos(t),-np.sin(t),0],[np.sin(t),np.cos(t),0],[0,0,1]])
+    Rx = lambda t: np.array([[1,0,0],[0,np.cos(t),-np.sin(t)],[0,np.sin(t),np.cos(t)]])
+    cubic     = group([Rz(np.pi/2),np.array([[0,0,1],[1,0,0],[0,1,0]],dtype=float)])
+    hexagonal = group([Rz(np.pi/3),Rx(np.pi)])
+    assert len(cubic) == 24 and len(hexagonal) == 12
+
+    def smallest_angle(g_c,g_h):
+        trace = max(np.trace((T@g_h)@(S@g_c).T) for T in hexagonal for S in cubic)
+        return np.arccos(np.clip((trace-1)/2,-1,1))
+
+    o = Orientation.from_random(family='cubic',shape=25,rng=np_rng)
+    p = Orientation.from_random(family='hexagonal',shape=25,rng=np_rng)
+    reference = [smallest_angle(m_c,m_h) for m_c,m_h in zip(o.as_matrix(),p.as_matrix())]
+    assert_allclose(o.disorientation_angle(p),reference,atol=1e-7,rtol=0)
+
+    # Burgers orientation relationship (110)_bcc || (0001)_hcp, [-111]_bcc || [2-1-10]_hcp:
+    # the same angle for all symmetry-equivalent parents, independent of the order of arguments
+    x = np.array([-1.,1.,1.])/np.sqrt(3)
+    z = np.array([1.,1.,0.])/np.sqrt(2)
+    bcc = Orientation(family='cubic')
+    hcp = Orientation(Rotation.from_matrix(np.stack([x,np.cross(z,x),z])),family='hexagonal')
+    expected = smallest_angle(bcc.as_matrix(),hcp.as_matrix())
+    for variant in bcc.symmetry_operations:
+        assert_allclose(Orientation(variant,family='cubic').disorientation_angle(hcp),expected,atol=1e-7,rtol=0)
+    assert_allclose(hcp.disorientation_angle(bcc),expected,atol=1e-7,rtol=0)
+
+rotations_180 = [[0,0,1],[1,0,0],[0,1,0],[1,1,0],[0,1,1],[1,0,1],[1,1,1],[1,2,3],[0.6,0.8,0]]
+
+@pytest.mark.parametrize('family',crystal_families)
+def test_in_FZ_rotation_180(family):
+    axes = np.array(rotations_180,dtype=float)
+    q = np.hstack([np.zeros((len(axes),1)),axes/np.linalg.norm(axes,axis=1,keepdims=True)])
+    o = Orientation(q,family=family)
+    match family:
+        case 'monoclinic':
+            expected = axes[:,1] == 0                                                               # unique axis is y
+        case 'triclinic':
+            expected = np.ones(len(axes),dtype=bool)
+        case _:
+            expected = np.zeros(len(axes),dtype=bool)                                               # fundamental zone is bounded
+    assert (o.in_FZ == expected).all()
+    assert (o.in_disorientation_FZ() == (expected if family in ['monoclinic','triclinic'] else False)).all()
+
+def test_in_disorientation_FZ_triclinic_inversion(np_rng):
+    # rotation and its inverse are equivalent for same-family disorientations: exactly one is in the zone
+    o = Orientation.from_random(shape=1000,family='triclinic',rng=np_rng)
+    forward,reverse = o.in_disorientation_FZ(),(~o).in_disorientation_FZ()
+    q = np.where(o.quaternion[...,:1] < 0.,-o.quaternion,o.quaternion)
+    assert (forward | reverse).all()
+    assert np.logical_xor(forward,reverse)[np.abs(np.sum(q[...,1:],axis=-1)) > 1.e-4].all()      # both on boundary (tolerance)
+
+@pytest.mark.parametrize('family',['monoclinic','triclinic'])
+def test_in_disorientation_FZ_unbounded(np_rng,family):
+    # lower bounds at -inf must also work for array-valued inputs
+    o = Orientation.from_random(shape=16,family=family,rng=np_rng)
+    assert o.in_disorientation_FZ().shape == (16,)
+
+@pytest.mark.parametrize('family',crystal_families)
+@pytest.mark.parametrize('axis',rotations_180)
+def test_disorientation_rotation_180(assert_allclose,family,axis):
+    # rotation by 180 degree has infinite Rodrigues-Frank vector
+    n = np.array(axis,dtype=float)/np.linalg.norm(axis)
+    o = Orientation(family=family)
+    p = Orientation(Rotation.from_axis_angle(np.array([*n,np.pi])),family=family)
+
+    d,ops = o.disorientation(p,return_operators=True)
+    quaternion,operators = disorientation_full_search(o,p)
+    assert np.allclose(d.quaternion,quaternion) and (ops == operators).all()
+
+    smallest = o.equivalent[:,np.newaxis].misorientation_angle(p.equivalent[np.newaxis,:]).min()
+    assert_allclose(d.as_axis_angle(pair=True)[1],smallest,atol=1e-7,rtol=0)
+    assert_allclose(o.disorientation_angle(p),smallest,atol=1e-7,rtol=0)
 
 @pytest.mark.parametrize('family',crystal_families)
 def test_disorientation_zero(assert_allclose,set_of_quaternions,family):
@@ -532,9 +767,9 @@ def test_in_FZ_vectorization(set_of_rodrigues,family):
 @pytest.mark.parametrize('family',crystal_families)
 def test_in_disorientation_FZ_vectorization(set_of_rodrigues,family):
     result = Orientation.from_Rodrigues_vector(rho=set_of_rodrigues.reshape((-1,4,4)),
-                                        family=family).in_disorientation_FZ.reshape(-1)
+                                        family=family).in_disorientation_FZ().reshape(-1)
     for r,rho in zip(result,set_of_rodrigues[:len(result)]):
-        assert r == Orientation.from_Rodrigues_vector(rho=rho,family=family).in_disorientation_FZ
+        assert r == Orientation.from_Rodrigues_vector(rho=rho,family=family).in_disorientation_FZ()
 
 @pytest.mark.parametrize('model',['Bain','KS','GT','GT_prime','NW','Pitsch'])
 @pytest.mark.parametrize('lattice',['cF','cI'])
@@ -652,6 +887,150 @@ def test_OR_plot(assert_allclose,update,res_path,tmp_path,OR,pole):
     current = np.array(Image.open(tmp_path/fname))
     reference = np.array(Image.open(res_path/fname))
     assert_allclose(current,reference)
+
+@pytest.mark.parametrize('families',[('cubic','cubic'),('cubic','hexagonal'),('triclinic','orthorhombic')])
+def test_disorientation_empty(families):
+    o = Orientation.from_random(family=families[0],shape=(0,))
+    p = Orientation.from_random(family=families[1],shape=(0,))
+    d = o.disorientation(p,return_operators=True)
+    assert d.disorientation.shape == (0,) and d.operators.shape == (0,2)
+
+@pytest.mark.parametrize('family',crystal_families)
+def test_in_disorientation_FZ_table_matches_general(np_rng,family):
+    o = Orientation.from_random(family=family,shape=20000,rng=np_rng)
+    # conditions are formulated differently, which only matters within the numerical tolerance of the zone boundary
+    assert np.sum(o.in_disorientation_FZ() != Orientation._in_disorientation_FZ_general(o.quaternion,family,family)) < 20
+
+@pytest.mark.parametrize('family',crystal_families)
+def test_in_disorientation_FZ_other(np_rng,family):
+    o = Orientation.from_random(family=family,shape=100,rng=np_rng)
+    for other in crystal_families:
+        assert (o.in_disorientation_FZ(other) == o.in_disorientation_FZ(Orientation(family=other))).all()
+        assert (o.in_disorientation_FZ(other) == o.in_disorientation_FZ(Crystal(family=other))).all()
+    assert (o.in_disorientation_FZ() == o.in_disorientation_FZ(family)).all()
+
+@pytest.mark.parametrize('families',[('cubic','hexagonal'),('hexagonal','cubic'),('cubic','tetragonal'),
+                                      ('cubic','cubic'),('hexagonal','hexagonal'),('monoclinic','triclinic'),
+                                      ('orthorhombic','orthorhombic')])
+@pytest.mark.parametrize('shapes',[((53,),(53,)),((5,11),(11,)),((),(7,)),((0,),(0,))])
+def test_disorientation_chunks(monkeypatch,np_rng,families,shapes):
+    # processing in chunks (with small memory budget) must not change result
+    o = Orientation.from_random(family=families[0],shape=shapes[0],rng=np_rng)
+    p = Orientation.from_random(family=families[1],shape=shapes[1],rng=np_rng)
+    full = o.disorientation(p,return_operators=True)
+    monkeypatch.setattr(_orientation,'_DISORIENTATION_MEMORY',int(5.e4))                             # chunks of a few pairs only
+    chunked = o.disorientation(p,return_operators=True)
+    assert np.array_equal(full.disorientation.quaternion,chunked.disorientation.quaternion)
+    assert np.array_equal(full.operators,chunked.operators)
+
+@pytest.mark.parametrize('family,other,planes',[('cubic','cubic',14),
+                                                ('hexagonal','hexagonal',14),
+                                                ('tetragonal','tetragonal',10),
+                                                ('orthorhombic','orthorhombic',6),
+                                                ('hexagonal','tetragonal',26),
+                                                ('monoclinic','triclinic',2)])
+def test_disorientation_FZ_conditions(family,other,planes):
+    a = Crystal(family=family)
+    assert len(a.disorientation_FZ_conditions(other)[0]) == planes
+    assert np.array_equal(a.disorientation_FZ_conditions(Crystal(family=other))[0],
+                          a.disorientation_FZ_conditions(other)[0])
+
+def test_disorientation_FZ_conditions_cached_readonly():
+    a = Crystal(family='cubic')
+    planes_1,sectors_1 = a.disorientation_FZ_conditions('hexagonal')
+    planes_2,sectors_2 = Crystal(family='cubic').disorientation_FZ_conditions(
+        Crystal(family='hexagonal'))
+    assert planes_1 is planes_2 and sectors_1 is sectors_2
+    assert not planes_1.flags.writeable and not sectors_1.flags.writeable
+
+def test_disorientation_exhaustive_consistent_family():
+    ops = Orientation(family='cubic').symmetry_operations
+    with pytest.raises(ValueError, match='given together'):
+        Orientation._disorientation_exhaustive('cubic',Rotation(),ops,ops)
+    with pytest.raises(ValueError, match='given together'):
+        Orientation._disorientation_exhaustive('cubic',Rotation(),ops,family_other='cubic')
+
+@pytest.mark.parametrize('families',family_pairs)
+def test_disorientation_in_FZ_mixed(np_rng,families):
+    family_a,family_b = families
+    a = Orientation.from_random(family=family_a,shape=2000,rng=np_rng)
+    b = Orientation.from_random(family=family_b,shape=2000,rng=np_rng)
+    d = a.disorientation(b)
+    assert d.in_disorientation_FZ(family_b).all()
+    q = np.where(d.quaternion[...,:1] < 0.,-d.quaternion,d.quaternion)
+    tol = 1.e-9                                                                                     # zone conditions are fulfilled up to 1e-10
+    if 'triclinic' not in (family_a,family_b):
+        assert np.all(q[...,1]+q[...,3] >= -tol)
+        if 'monoclinic' not in (family_a,family_b):
+            assert np.all(q[...,1] >= -tol) and np.all(q[...,3] >= -tol)
+
+@pytest.mark.parametrize('families,expected',[
+                                               (('cubic','cubic'),62.8),
+                                               (('cubic','hexagonal'),56.6),
+                                               (('cubic','tetragonal'),62.8),
+                                               (('cubic','orthorhombic'),62.8),
+                                               (('cubic','monoclinic'),62.8),
+                                               (('cubic','triclinic'),62.8),
+                                               (('hexagonal','hexagonal'),93.84),
+                                               (('hexagonal','tetragonal'),90.98),
+                                               (('hexagonal','orthorhombic'),93.84),
+                                               (('hexagonal','monoclinic'),93.84),
+                                               (('hexagonal','triclinic'),93.84),
+                                               (('tetragonal','tetragonal'),98.42),
+                                               (('tetragonal','orthorhombic'),98.42),
+                                               (('tetragonal','monoclinic'),98.42),
+                                               (('tetragonal','triclinic'),98.42),
+                                               (('orthorhombic','orthorhombic'),120.0),
+                                               (('orthorhombic','monoclinic'),120.0),
+                                               (('orthorhombic','triclinic'),120.0),
+                                               (('monoclinic','monoclinic'),180.0),
+                                               (('monoclinic','triclinic'),180.0),
+                                               (('triclinic','triclinic'),180.0)])
+def test_disorientation_FZ_maximum_angle(families,expected):
+    # Maximum disorientation angles from Y. He and J.J. Jonas, J. Appl. Cryst. 41:803-807, 2008 (Table 2, Fig. 1)
+    # for the symmetry groups used here. The largest angle is at a vertex of the polyhedron defined
+    # by the plane conditions in Rodrigues-Frank space; 180 degrees corresponds to an unbounded polyhedron.
+    from scipy.optimize import linprog
+    from scipy.spatial import HalfspaceIntersection
+    for fam in (families,families[::-1]):
+        planes = Crystal(family=fam[0]).disorientation_FZ_conditions(fam[1])[0]
+        A = np.vstack([planes[:,1:],-planes[:,1:]])                                                 # +-(n_0 + n.R) <= 1
+        b = np.concatenate([1.-planes[:,0],1.+planes[:,0]])
+        unbounded = any(linprog(c,A_ub=A,b_ub=b,bounds=(None,None)).status == 3
+                        for c in np.vstack([np.eye(3),-np.eye(3)]))
+        assert unbounded == (expected == 180.)
+        if not unbounded:
+            vertices = HalfspaceIntersection(np.hstack([A,-b[:,None]]),np.zeros(3)).intersections
+            assert np.degrees(2.*np.arctan(np.linalg.norm(vertices,axis=1).max())) == pytest.approx(expected,abs=0.01)
+
+@pytest.mark.parametrize('families',family_pairs+[(f,f) for f in crystal_families])
+def test_in_disorientation_FZ_unique_equivalent(np_rng,families):
+    P = 300
+    o = Orientation(family=families[0])
+    ops_a = o.symmetry_operations
+    ops_b = Orientation(family=families[1]).symmetry_operations
+    t = Rotation.from_random(P,rng=np_rng)
+    # all equivalents; for identical families the inverse is equivalent as well
+    C = (ops_a.reshape((-1,1,1))*t.reshape((1,1,P))*~ops_b.reshape((1,-1,1))).reshape((-1,P))
+    if families[0] == families[1]: C = Rotation(np.concatenate([C.quaternion,(~C).quaternion]))
+    inside = Orientation(C,family=families[0]).in_disorientation_FZ(families[1])
+    general = Orientation._in_disorientation_FZ_general(C.quaternion,*families)
+    assert np.sum(inside != general) < 0.001*inside.size
+
+    assert (inside.sum(0) >= 1).all() and (np.sum(inside.sum(0) == 1) > 0.98*P)
+
+    # equivalent in zone has the smallest angle of all equivalents
+    q = np.abs(C.quaternion[...,0])
+    assert np.allclose(np.where(inside,q,-1.).max(0),q.max(0),atol=1e-9)
+
+    # sign of axis components
+    x,z = [np.where(inside,C.quaternion[...,i],-np.inf).max(0) for i in (1,3)]
+    if families[0] != families[1]:
+        if not {'monoclinic','triclinic'} & set(families):
+            assert (x >= -1e-9).all() and (z >= -1e-9).all()                                        # shared two-fold axes
+        elif 'triclinic' not in families:
+            xz = np.where(inside,C.quaternion[...,1]+C.quaternion[...,3],-np.inf).max(0)
+            assert (xz >= -1e-9).all()
 
 def test_isclose_honors_tolerances():
     o1 = Orientation.from_quaternion([1,0,0,0], family='cubic', lattice='cF')

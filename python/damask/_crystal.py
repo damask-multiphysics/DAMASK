@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import math
-from typing import Literal
+from functools import lru_cache
+from typing import Literal, Union
 
 import numpy as np
 import numpy.typing as npt
@@ -668,6 +669,7 @@ orientation_relationships: dict[str, dict[str,list[npt.NDArray[np.integer]]]] = 
   },
 }
 
+
 class Crystal():
     """
     Representation of a crystal as (general) crystal family or (more specific) as a scaled Bravais lattice.
@@ -824,6 +826,7 @@ class Crystal():
                 self.lattice == other.lattice and
                 self.parameters == other.parameters and
                 self.family == other.family)
+
 
     @property
     def parameters(self) -> dict | None:
@@ -1077,6 +1080,107 @@ class Crystal():
                         [ 1.0,0.0,0.0,0.0 ],
                       ]
         return Rotation.from_quaternion(ops,accept_homomorph=True)
+
+
+    def disorientation_FZ_conditions(self,
+                                     other: Union['Crystal', CrystalFamily]
+                                     ) -> tuple[npt.NDArray[np.floating],
+                                                npt.NDArray[np.floating]]:
+        """
+        Return conditions that define the fundamental zone of disorientations with another crystal family.
+
+        Parameters
+        ----------
+        other : Crystal or str
+            Crystal family of the other crystal, or a crystal from which it is taken.
+            The result refers to rotations expressed in the crystal frame of this crystal.
+
+        Returns
+        -------
+        planes : numpy.ndarray, shape (K,4)
+            Normals m of the conditions <q,m> <= q_0 (smallest rotation angle among all equivalents).
+            The array is cached and read-only.
+        sectors : numpy.ndarray, shape (L,3)
+            Unit normals u of the conditions u.v >= 0 on the vector part v of the quaternion
+            (one representative of rotations that are conjugates under the shared symmetry operations).
+            The array is cached and read-only.
+
+        Notes
+        -----
+        The equivalents of a rotation R are S_self*R*S_other^-1 for operators S_self of the
+        first and S_other of the second group. The scalar part of such an equivalent is
+        <R,S_self^-1*S_other>, which gives the first set of conditions. All equivalents with
+        the smallest angle differ by conjugation with operators common to both groups.
+        For identical families, the inverse is equivalent as well. Among these, the one with
+        the largest scalar product of vector part and reference direction w is selected,
+        which gives a fundamental zone that is bounded by planes through the origin.
+        """
+        family_other = other.family if isinstance(other, Crystal) else other
+        return self._disorientation_FZ_conditions(self.family, family_other)
+
+
+    @staticmethod
+    @lru_cache(maxsize=None)
+    def _disorientation_FZ_conditions(family_self: CrystalFamily,
+                                      family_other: CrystalFamily
+                                      ) -> tuple[npt.NDArray[np.floating],
+                                                 npt.NDArray[np.floating]]:
+        """
+        Return cached conditions that define the fundamental zone of disorientations.
+
+        Parameters
+        ----------
+        family_self, family_other : str
+            Crystal family of the first (self) and second (other) crystal.
+
+        Returns
+        -------
+        planes, sectors : numpy.ndarray
+            See :meth:`disorientation_FZ_conditions`.
+        """
+        # Reference direction w used to select the representative disorientation axis from
+        # symmetry-equivalent candidates (maximizing a·w). For identical crystal families, w
+        # is chosen inside the standard stereographic triangle, yielding the conventional
+        # fundamental zone (e.g. cubic: x ≥ y ≥ z ≥ 0). For different families sharing three
+        # two-fold axes (cubic, hexagonal, tetragonal, orthorhombic), this gives x ≥ 0, z ≥ 0.
+        REFERENCE_SAME_FAMILY = {'cubic':        (3.,2.,1.),
+                                 'hexagonal':    (1.,.2,1.),
+                                 'tetragonal':   (2.,1.,1.),
+                                 'orthorhombic': (1.,1.,1.),
+                                 'monoclinic':   (0.,1.,1.),
+                                 'triclinic':    (1.,1.,1.)}
+        REFERENCE_MIXED = (1.,0.,1.)
+
+        ops_self = Crystal(family=family_self).symmetry_operations
+        ops_other = Crystal(family=family_other).symmetry_operations
+        same_family = family_self == family_other
+
+        # smallest rotation angle: |<q,S_self^-1*S_other>| <= q_0 for all S_self,S_other
+        n = ((~ops_self).reshape((-1,1))*ops_other.reshape((1,-1))).quaternion.reshape((-1,4))
+        m = np.vstack([n,-n])
+        # identity is trivially fulfilled
+        m = m[np.linalg.norm(m[:,1:],axis=1) > 1.e-9]
+        e_0 = np.array([1.,0.,0.,0.])
+        planes = e_0 - util.irredundant_constraints(e_0 - m,base=e_0[np.newaxis]) if len(m) \
+                 else np.zeros((0,4))
+
+        # unique conjugate: largest <v,w> among R*v for all R in the shared group
+        # (and their negatives for same family)
+        common = ops_self[np.any(np.abs(ops_self.quaternion@ops_other.quaternion.T) > 1.-1.e-9,
+                                 axis=-1)]
+        w = np.array(REFERENCE_SAME_FAMILY[family_self] if same_family else REFERENCE_MIXED)
+        w_rot = common@w                                                                # g^T w
+        if same_family:
+            # inverse (exchange of crystals) is equivalent
+            w_rot = np.vstack([w_rot,-w_rot])
+        u = (w - w_rot).reshape((-1,3))
+        u = u[np.linalg.norm(u,axis=1) > 1.e-9]
+        sectors = util.irredundant_constraints(u) if len(u) else np.zeros((0,3))
+        sectors = sectors/np.linalg.norm(sectors,axis=1,keepdims=True) if len(sectors) else sectors
+
+        planes.flags.writeable = sectors.flags.writeable = False
+
+        return planes,sectors
 
 
     @property

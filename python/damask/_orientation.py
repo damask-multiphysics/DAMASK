@@ -6,7 +6,8 @@ import numpy as np
 import numpy.typing as npt
 
 from . import Crystal, Rotation, tensor, util
-from ._typehints import BravaisLattice, CrystalFamily, FloatSequence, IntSequence, RNGLike, SeedLike
+from ._typehints import (BravaisLattice, CrystalFamily, FloatSequence, IntSequence,
+                         RNGLike, SeedLike, ShapeLike)
 
 
 MyType = TypeVar('MyType', bound='Orientation')
@@ -24,6 +25,10 @@ class AverageTuple(NamedTuple):
 class ToSSTTuple(NamedTuple):
     vector_sst: npt.NDArray[np.floating]
     operator: npt.NDArray[np.integer]
+
+
+# Temp-array memory limit (bytes) for disorientation; chunked to keep peak memory ~1 GB
+_DISORIENTATION_MEMORY = int(0.7e9)
 
 
 class Orientation(Rotation,Crystal):
@@ -701,7 +706,7 @@ class Orientation(Rotation,Crystal):
 
     @classmethod
     def from_random(cls,
-                    shape: int | IntSequence | None = None,
+                    shape: ShapeLike | None = None,
                     rng: RNGLike | SeedLike | None = None,
                     *,
                     family: CrystalFamily | None = None,
@@ -755,7 +760,7 @@ class Orientation(Rotation,Crystal):
     def from_ODF(cls,
                  weights: npt.NDArray[np.floating],
                  phi: npt.NDArray[np.floating],
-                 shape: int | IntSequence | None = None,
+                 shape: ShapeLike | None = None,
                  degrees: bool = False,
                  fractions: bool = True,
                  rng: RNGLike | SeedLike | None = None,
@@ -831,7 +836,7 @@ class Orientation(Rotation,Crystal):
     def from_spherical_component(cls,
                                  center: Union[Rotation, 'Orientation'],
                                  sigma: float,
-                                 shape: int | IntSequence | None = None,
+                                 shape: ShapeLike | None = None,
                                  degrees: bool = False,
                                  rng: RNGLike | SeedLike | None = None,
                                  *,
@@ -891,7 +896,7 @@ class Orientation(Rotation,Crystal):
                              crystal: IntSequence,
                              sample: IntSequence,
                              sigma: float = 0.,
-                             shape: int | IntSequence | None = None,
+                             shape: ShapeLike | None = None,
                              degrees: bool = False,
                              rng: RNGLike | SeedLike | None = None,
                              *,
@@ -1057,12 +1062,12 @@ class Orientation(Rotation,Crystal):
     @property
     def in_FZ(self) -> np.bool_ | npt.NDArray[np.bool_]:
         """
-        Check whether orientation falls into fundamental zone of own symmetry.
+        Check whether orientation falls into fundamental zone (FZ) of own symmetry.
 
         Returns
         -------
         in : numpy.ndarray of bool, shape (self.shape)
-            Whether Rodrigues-Frank vector falls into fundamental zone.
+            Whether rotation falls into FZ.
 
         Notes
         -----
@@ -1073,67 +1078,162 @@ class Orientation(Rotation,Crystal):
         A. Heinz and P. Neumann, Acta Crystallographica Section A 47:780-789, 1991
         https://doi.org/10.1107/S0108767391006864
         """
-        rho_abs = np.abs(self.as_Rodrigues_vector(compact=True))*(1.-1.e-9)
+        # The Rodrigues-Frank vector is undefined (inf or nan) for rotation angles of 180 degrees,
+        # i.e. q_0 = 0. Therefore, all inequalities of the fundamental zone are multiplied
+        # by q_0 >= 0 and evaluated for the quaternion components directly.
+        q   = self.copy()._canonical().quaternion
+        q_0 = q[...,:1]
+        a   = np.abs(q[...,1:])*(1.-1.e-9)
 
-        with np.errstate(invalid='ignore'):
-            # using '*'/prod for 'and'
-            match self.family:
-                case 'cubic':
-                    return (np.prod(np.sqrt(2)-1. >= rho_abs,axis=-1) *
-                                       (1. >= np.sum(rho_abs,axis=-1))).astype(bool)
-                case 'hexagonal':
-                    return (np.prod(1.  >= rho_abs,axis=-1) *
-                                    (2. >= np.sqrt(3)*rho_abs[...,0] + rho_abs[...,1]) *
-                                    (2. >= np.sqrt(3)*rho_abs[...,1] + rho_abs[...,0]) *
-                                    (2. >= np.sqrt(3)                + rho_abs[...,2])).astype(bool)
-                case 'tetragonal':
-                    return (np.prod(1.  >= rho_abs[...,:2],axis=-1) *
-                            (np.sqrt(2) >= rho_abs[...,0] + rho_abs[...,1]) *
-                            (np.sqrt(2) >= rho_abs[...,2] + 1.)).astype(bool)
-                case 'orthorhombic':
-                    return (np.prod(1. >= rho_abs,axis=-1)).astype(bool)
-                case 'monoclinic':
-                    return np.logical_or(   1. >= rho_abs[...,1],
-                                         np.isnan(rho_abs[...,1]))
-                case 'triclinic':
-                    return np.ones(rho_abs.shape[:-1]).astype(bool)
+        match self.family:
+            case 'cubic':
+                return (np.all((np.sqrt(2)-1.)*q_0 >= a,axis=-1) &
+                        (q_0[...,0] >= np.sum(a,axis=-1))).astype(bool)
+            case 'hexagonal':
+                return (np.all(q_0 >= a,axis=-1) &
+                        (2.*q_0[...,0] >= np.sqrt(3)*a[...,0] + a[...,1]) &
+                        (2.*q_0[...,0] >= np.sqrt(3)*a[...,1] + a[...,0]) &
+                        (2.*q_0[...,0] >= np.sqrt(3)*q_0[...,0] + a[...,2])).astype(bool)
+            case 'tetragonal':
+                return (np.all(q_0 >= a[...,:2],axis=-1) &
+                        (np.sqrt(2)*q_0[...,0] >= a[...,0] + a[...,1]) &
+                        (np.sqrt(2)*q_0[...,0] >= a[...,2] + q_0[...,0])).astype(bool)
+            case 'orthorhombic':
+                return np.all(q_0 >= a,axis=-1).astype(bool)
+            case 'monoclinic':
+                return (q_0[...,0] >= a[...,1]).astype(bool)
+            case 'triclinic':
+                return np.ones(q_0.shape[:-1]).astype(bool)
 
 
-    @property
-    def in_disorientation_FZ(self) -> npt.NDArray[np.bool_]:
+    def in_disorientation_FZ(self,
+                             other: Union[Crystal,CrystalFamily,None] = None,
+                             ) -> np.bool_ | npt.NDArray[np.bool_]:
         """
-        Check whether orientation falls into fundamental zone of disorientations.
+        Check whether orientation falls into fundamental zone (FZ) of disorientations.
+
+        Parameters
+        ----------
+        other : Crystal or str, optional
+            Crystal (including Orientation) or crystal family of the second crystal.
+            Only the crystal family of other is used.
+            Defaults to the crystal family of self.
 
         Returns
         -------
         in : numpy.ndarray of bool, shape (self.shape)
-            Whether Rodrigues-Frank vector falls into disorientation FZ.
+            Whether rotation falls into disorientation FZ (also valid for 180 degree rotations).
+
+        Notes
+        -----
+        The orientation is interpreted as rotation in the crystal frame of self (first crystal).
+        The zone covers the rotations with the smallest angle among all symmetrically equivalent ones,
+        with a unique axis selected among those that are related by symmetry operations
+        common to both crystals. For identical families, the inverse (exchange of the crystals)
+        is equivalent as well and the zone is the conventional one, where the standard stereographic
+        triangle of the family restricts the rotation axis.
+        For different families, the equivalent with largest x + z component is selected,
+        which gives x >= 0 and z >= 0 if both families share the three two-fold axes.
+        The plane conditions are those of He and Jonas: one pair of planes for each pair of symmetry
+        operations of the two crystals, which bound a convex polyhedron in Rodrigues-Frank space.
+        The zone is unbounded (maximum angle of 180 degrees) if the shared symmetry is too low.
 
         References
         ----------
         A. Heinz and P. Neumann, Acta Crystallographica Section A 47:780-789, 1991
         https://doi.org/10.1107/S0108767391006864
-        """
-        def larger_or_equal(v,c):
-            return ((np.isclose(c[0],v[...,0]) | (v[...,0] > c[0])) &
-                    (np.isclose(c[1],v[...,1]) | (v[...,1] > c[1])) &
-                    (np.isclose(c[2],v[...,2]) | (v[...,2] > c[2]))).astype(bool)
 
-        rho = self.as_Rodrigues_vector(compact=True)
+        Y. He and J.J. Jonas, Journal of Applied Crystallography 41:803-807, 2008
+        https://doi.org/10.1107/S0021889808016373
+        """
+        q = self.copy()._canonical().quaternion
+        if other is None:
+            family_other = self.family
+        elif isinstance(other, Crystal):
+            family_other = other.family
+        else:
+            family_other = other
+        if family_other != self.family:
+            return Orientation._in_disorientation_FZ_general(q,self.family,family_other)
+        return self._in_disorientation_FZ_same_family(q)
+
+
+    def _in_disorientation_FZ_same_family(self,
+                                          q: npt.NDArray[np.floating]) -> npt.NDArray[np.bool_]:
+        """
+        Check whether rotations fall into the own disorientation fundamental zone.
+
+        Parameters
+        ----------
+        q : numpy.ndarray, shape (...,4)
+            Rotations in canonical form (positive real hemisphere)
+            in the crystal frame of the first crystal.
+
+        Returns
+        -------
+        in : numpy.ndarray of bool, shape (...)
+            Whether rotation falls into disorientation FZ.
+        """
+        # Table of conditions (equivalent to the general conditions, but faster).
+        q_0 = q[...,0]
+        v   = q[...,1:]
+
+        def larger_or_equal(v,c,q_0):
+            # atol is multiplied by q_0 since quaternion components are used instead of rho = v/q_0
+            # np.isclose is avoided here since it cannot handle infinite lower bounds.
+            return np.all([(np.abs(c[i]-v[...,i]) <= 1.e-8*q_0 + 1.e-5*np.abs(v[...,i]))
+                           | (v[...,i] > c[i])
+                           for i in range(3)],axis=0).astype(bool)
+
         match self.family:
             case 'cubic':
-                c = [rho[...,1],            rho[...,2], 0]
+                c = [v[...,1],            v[...,2], 0.]
             case 'hexagonal':
-                c = [rho[...,1]*np.sqrt(3), 0,          0]
+                c = [v[...,1]*np.sqrt(3), 0.,       0.]
             case 'tetragonal':
-                c = [rho[...,1],            0,          0]
+                c = [v[...,1],            0.,       0.]
             case 'orthorhombic':
-                c = [0,                     0,          0]
+                c = [0.,                  0.,       0.]
             case 'monoclinic':
-                c = [-np.inf,               0,          0]
+                c = [-np.inf,             0.,       0.]
             case 'triclinic':
-                c = [-np.inf,              -np.inf,    -np.inf]
-        return larger_or_equal(rho, c) & self.in_FZ
+                # half space since rotation and its inverse are equivalent
+                return (np.sum(v,axis=-1)/np.sqrt(3.)
+                        >= -(1.e-8*q_0 + 1.e-5*np.linalg.norm(v,axis=-1))).astype(bool)
+        return larger_or_equal(v,c,q_0) & self.in_FZ
+
+
+    @staticmethod
+    def _in_disorientation_FZ_general(q: npt.NDArray[np.floating],
+                                      family_self: CrystalFamily,
+                                      family_other: CrystalFamily) -> npt.NDArray[np.bool_]:
+        """
+        Check whether rotations fall into the disorientation FZ of two crystal families.
+
+        Parameters
+        ----------
+        q : numpy.ndarray, shape (...,4)
+            Rotations in canonical form (positive real hemisphere)
+            in the crystal frame of the first crystal.
+        family_self, family_other : str
+            Crystal family of the first (self) and second (other) crystal.
+
+        Returns
+        -------
+        in : numpy.ndarray of bool, shape (...)
+            Whether rotation falls into disorientation FZ.
+        """
+        planes,sectors = Crystal(family=family_self).disorientation_FZ_conditions(family_other)
+
+        q_0 = q[...,:1]
+        v   = q[...,1:]
+
+        smallest_angle = np.all(np.einsum('...i,ki->...k',q,planes)*(1.-1.e-9) <= q_0,axis=-1)
+        # tolerance (unit quaternion) only covers numerical noise,
+        # such that rotations on a boundary are not lost
+        unique_axis    = np.all(np.einsum('...i,ki->...k',v,sectors) >= -1.e-10,axis=-1)
+
+        return (smallest_angle & unique_axis).astype(bool)
 
 
     @overload
@@ -1157,7 +1257,8 @@ class Orientation(Rotation,Crystal):
             Compatible innermost dimensions will blend.
         return_operators : bool, optional
             Return index pair of symmetrically equivalent orientations
-            that result in misorientation falling into disorientation FZ.
+            that result in misorientation falling into disorientation FZ
+            (or, for differing crystal families, that have the smallest angle).
             Defaults to False.
 
         Returns
@@ -1166,11 +1267,38 @@ class Orientation(Rotation,Crystal):
             Disorientation between self and other.
         operators : numpy.ndarray of int, shape (...,2), conditional
             Index pair of symmetrically equivalent orientations
-            that result in misorientation falling into disorientation FZ.
+            that result in misorientation falling into disorientation FZ
+            (or, for differing crystal families, that have the smallest angle).
 
         Notes
         -----
-        Requires same crystal family for both orientations.
+        For orientations of the same crystal family, the result is the
+        equivalent misorientation that falls into the disorientation fundamental zone
+        (or its inverse).
+
+        For orientations of different crystal families (e.g. cubic and hexagonal),
+        the symmetry operations of both crystals are applied, i.e. N_self x N_other
+        equivalent misorientations are considered. The disorientation is the one
+        with the smallest rotation angle and is expressed in the crystal frame of
+        self, i.e. the result has the crystal family (and lattice) of self:
+        (S_i*self)*(S_j*other)^-1 for symmetry operations S_i of self and S_j of other.
+        Exchanging self and other is not a symmetry in this case. Thus,
+        a.disorientation(b) and b.disorientation(a) have the same angle
+        but are generally not the inverse of each other.
+        Among equivalents of the same smallest angle, the one that falls into the
+        disorientation fundamental zone for the pair of families is returned (see :meth:`in_disorientation_FZ`).
+
+        Large sets of orientation pairs are processed in chunks to limit the temporary
+        memory demand to a peak of roughly 1 GB (the exhaustive search for different crystal
+        families needs more than 10 kB per pair).
+
+        References
+        ----------
+        A. Heinz and P. Neumann, Acta Crystallographica Section A 47:780-789, 1991
+        https://doi.org/10.1107/S0108767391006864
+
+        Y. He and J.J. Jonas, Journal of Applied Crystallography 41:803-807, 2008
+        https://doi.org/10.1107/S0021889808016373
 
         Examples
         --------
@@ -1195,39 +1323,215 @@ class Orientation(Rotation,Crystal):
         (...)
         >>> plt.show(block=False)
         """
-        # For extension to cases with differing symmetry see
-        # https://doi.org/10.1107/S0021889808016373 and https://doi.org/10.1107/S0108767391006864
-        if self.family != other.family:
-            raise NotImplementedError('disorientation between different crystal families')
+        same_family = self.family == other.family
+        ops_self = self.symmetry_operations
+        ops_other = ops_self if same_family else other.symmetry_operations
+        r = self*~other
+        shape = r.shape
+        n = int(np.prod(shape))
 
-        blend = util.shapeblender( self.shape,other.shape)
-        s_m   = util.shapeshifter( self.shape,blend,mode='right')
-        s_o   = util.shapeshifter(other.shape,blend,mode='left')
+        # Temporary memory (bytes) per pair: about 400 per operator for the shortcut and
+        # a base load plus about 60 per pair of operators for the exhaustive search.
+        per_pair = (400*len(ops_self) if same_family
+                    else 1600 + 60*len(ops_self)*len(ops_other))
+        size = max(1,_DISORIENTATION_MEMORY//per_pair)
 
-        s =  self.broadcast_to(s_m).equivalent
-        o = other.broadcast_to(s_o).equivalent
+        quat      = np.empty((n,4))
+        operators = np.empty((n,2),dtype=int)
+        r = r.reshape((n,))
+        for start in range(0,n,size):
+            chunk = slice(start,start+size)
+            if same_family:
+                quat[chunk],operators[chunk] = self._disorientation_shortcut(
+                    self.family,~r[chunk],ops_self)
+            else:
+                quat[chunk],operators[chunk] = self._disorientation_exhaustive(
+                    self.family,r[chunk],ops_self,ops_other,other.family)
+        quaternion,index = quat.reshape(shape+(4,)),operators.reshape(shape+(2,))
 
-        r_ = s[:,np.newaxis,...].misorientation(o[np.newaxis,:,...])
-        _r = ~r_
-        shp = r_.shape[2:]
+        return DisorientationTuple(self.copy(rotation=quaternion),index) if return_operators else \
+               self.copy(rotation=quaternion)
 
-        forward = r_.in_disorientation_FZ
-        reverse = _r.in_disorientation_FZ
-        ok  = forward | reverse
-        ok &= (np.cumsum(ok.reshape((-1,*shp)),axis=0) == 1).reshape(ok.shape)
-        r = np.where(np.any((ok&forward)[...,np.newaxis],axis=(0,1),keepdims=True),
-                     r_.quaternion,
-                     _r.quaternion)
-        loc  = np.where(ok)
-        sort = 0 if len(loc) == 2 else np.lexsort(loc[:1:-1])
 
-        quat = r[ok][sort].reshape((*shp,4))
+    @staticmethod
+    def _disorientation_shortcut(family_self: CrystalFamily,
+                                 r_inv: Rotation,
+                                 ops_self: Rotation) -> tuple[npt.NDArray[np.floating],
+                                                              npt.NDArray[np.integer]]:
+        """
+        Disorientation of orientation pairs of same crystal family from N instead of N^2 symmetry operations.
 
-        if return_operators:
-            operators = (np.vstack(loc[:2]).T)[sort].reshape((*shp, 2))
-            return DisorientationTuple(self.copy(rotation=quat), operators)
+        Parameters
+        ----------
+        r_inv : damask.Rotation, shape (...)
+            Inverse relative rotation other*~self.
+        ops_self : damask.Rotation, shape (N)
+            Symmetry operations of self (and other).
+
+        Returns
+        -------
+        quaternion : numpy.ndarray, shape (...,4)
+            Quaternion of disorientation.
+        operators : numpy.ndarray of int, shape (...,2)
+            Index pair of symmetrically equivalent orientations
+            that result in misorientation falling into disorientation FZ.
+
+        Notes
+        -----
+        The equivalent misorientations are S_j*r_inv*S_i^-1 with r_inv = other*self^-1 and S the
+        symmetry operations. As the rotation angle is invariant under cyclic permutation,
+        angle(S_j*r_inv*S_i^-1) = angle(r_inv*S_i^-1*S_j) and, since S_i^-1*S_j is again a
+        symmetry operation of the group, the smallest angle is found among the N
+        misorientations S_k*r_inv. All equivalents with this smallest angle are conjugates
+        S_i*(S_k*r_inv)*S_i^-1 and one of them (or its inverse) falls into the disorientation
+        fundamental zone.
+
+        Pairs with several operators that result in the same smallest angle (e.g. misorientations
+        on the boundary of the fundamental zone) are not resolved here, because the reported
+        rotation and operator indices then depend on the selection among tied candidates.
+        They are passed to the search over all N^2 equivalents (see :meth:`_disorientation_exhaustive`),
+        which fixes the result by a deterministic rule: first candidate in index order that falls
+        into the disorientation fundamental zone, with the misorientation itself taking precedence
+        over its inverse.
+        """
+        if (shape_original := r_inv.shape) == (): r_inv = r_inv.reshape((1,))
+        shape = r_inv.shape
+        N = len(ops_self)
+
+        # S_i * S_k = S_table[i,k]
+        prod  = ops_self.broadcast_to((N,N),mode='right')*ops_self.broadcast_to((N,N),mode='left')
+        table = np.abs(np.einsum('ikd,md->ikm',prod.quaternion,ops_self.quaternion)).argmax(axis=-1)
+
+        # q_0 = |S_0*r_0 - S_vec . r_vec|
+        w = ops_self.quaternion[...,0].reshape((N,)+(1,)*len(shape))*r_inv.quaternion[...,0] \
+          - np.einsum('ki,...i->k...',ops_self.quaternion[...,1:],r_inv.quaternion[...,1:])
+        np.abs(w,out=w)
+        k = np.argmax(w,axis=0)
+
+        # S_i*(S_k*r_inv)*S_i^-1
+        candidates = Orientation(ops_self*(ops_self[k]*r_inv).reshape((1,)+shape)
+                                 * (~ops_self).reshape((N,)+(1,)*len(shape)),
+                                 family=family_self)
+        forward = candidates.in_disorientation_FZ()
+        ok = forward | (~candidates).in_disorientation_FZ()
+
+        i = np.argmax(ok,axis=0)
+        quat = np.take_along_axis(candidates.quaternion,i[np.newaxis,...,np.newaxis],
+                                  axis=0)[0]
+        np.negative(quat[...,1:],out=quat[...,1:],
+                    where=(~ np.take_along_axis(forward,i[np.newaxis],axis=0)[0])[...,np.newaxis])
+        operators = np.stack([i,table[i,k]],axis=-1)
+
+        # unique smallest angle (up to numerical noise), otherwise ambiguous
+        unique = np.sum(w >= np.take_along_axis(w,k[np.newaxis],axis=0)-1.e-6,axis=0) == 1
+        found = np.any(ok,axis=0)
+
+        if np.any(redo := ~(found & unique)):
+            quat[redo],operators[redo] = Orientation._disorientation_exhaustive(
+                family_self,~r_inv[redo],ops_self)
+
+        return quat.reshape(shape_original+(4,)),operators.reshape(shape_original+(2,))
+
+
+    @staticmethod
+    def _disorientation_exhaustive(family_self: CrystalFamily,
+                                   r: Rotation,
+                                   ops_self: Rotation,
+                                   ops_other: Rotation | None = None,
+                                   family_other: CrystalFamily | None = None
+                                   ) -> tuple[npt.NDArray[np.floating],
+                                              npt.NDArray[np.integer]]:
+        """
+        Disorientation of orientation pairs from all N_self x N_other equivalents.
+
+        Used for differing crystal families and for resolving ambiguous pairs of the same family.
+
+        Parameters
+        ----------
+        r : damask.Rotation, shape (...,)
+            Relative rotation self*~other.
+        ops_self : damask.Rotation, shape (N_self)
+            Symmetry operations of self.
+        ops_other : damask.Rotation, shape (N_other), optional
+            Symmetry operations of other.
+            If not given, self and other are assumed to share the symmetry group.
+            Candidates are then accepted if the misorientation or its inverse
+            falls into the disorientation FZ, with the former taking precedence,
+            and the lowest index pair is chosen (this reproduces the exhaustive
+            search over all N^2 equivalents).
+        family_other : str, optional
+            Crystal family of other. Required if ops_other is given.
+
+        Returns
+        -------
+        quaternion : numpy.ndarray, shape (...,4)
+            Quaternion of disorientation in the crystal frame of self.
+        operators : numpy.ndarray of int, shape (...,2)
+            Index pair of symmetry operations of self and other that result in the smallest angle.
+        """
+        if (ops_other is None) != (family_other is None):
+            raise ValueError('ops_other and family_other must be given together')
+
+        if (shape_original := r.shape) == (): r = r.reshape((1,))
+        shape = r.shape
+        if ops_other is None:
+            same_family = True
+            ops_other = ops_self
+            family_other = family_self
+            tol = 1.e-6
         else:
-            return self.copy(rotation=quat)
+            same_family = False
+            tol = 1.e-10
+
+        N_self = len(ops_self)
+        N_other = len(ops_other)
+
+        # S_i*r
+        A = ops_self*r.reshape((1,)+shape)
+        # scalar part of A_i*(S_j)^-1 (largest absolute value corresponds to smallest angle)
+        # accumulated over j to avoid an N_self x N_other temporary
+        w = np.empty((N_self,N_other)+shape)
+        for j in range(N_other):
+            w[:,j] = np.abs(np.einsum('i...d,d->i...',A.quaternion,ops_other.quaternion[j]))
+        w   = w.reshape((N_self*N_other,)+shape)
+        k   = np.argmax(w,axis=0)
+        i,j = np.divmod(k,N_other)
+
+        tie = np.ones(shape,dtype=bool) if same_family else \
+              np.sum(w >= np.take_along_axis(w,k[np.newaxis],axis=0)-tol,axis=0) > 1
+
+        quat = np.empty(shape+(4,))
+        if np.any(tie):
+            # Several equivalents with smallest angle (up to numerical noise), e.g. due to common symmetry operations
+            # select the equivalent in the disorientation FZ for the pair of families, then lowest index.
+            N_t = np.count_nonzero(tie)
+            # (N_self*N_other,N_t)
+            close  = (w >= np.max(w,axis=0)-tol)[...,tie]
+            M      = np.max(np.sum(close,axis=0))
+            # candidates in ascending index
+            order  = np.argsort(~close,axis=0,kind='stable')[:M]
+            valid  = np.take_along_axis(close,order,axis=0)                                         # (M,N_t)
+            i_c,j_c = np.divmod(order,N_other)
+            C  = Orientation(ops_self[i_c]*r[tie].broadcast_to((M,N_t),mode='left')
+                             *~ops_other[j_c],
+                             family=family_self)  # (M,N_t,4)
+            forward = C.in_disorientation_FZ(family_other)
+            if same_family:
+                # the exhaustive search considers r = C^-1 (preferred) and C
+                C_inv   = ~C
+                reverse = C_inv.in_disorientation_FZ()
+                ok      = valid & (forward | reverse)
+                C.quaternion[reverse] = C_inv.quaternion[reverse]                                   # todo: operate on Rotation
+            else:
+                ok = valid & forward
+            m = np.argmax(np.where(np.any(ok,axis=0,keepdims=True),ok,valid),axis=0)
+            ar = np.arange(N_t)
+            i[tie],j[tie] = i_c[m,ar],j_c[m,ar]
+            quat[tie]     = C.quaternion[m,ar]
+        if np.any(non_tie := ~tie):
+            quat[non_tie] = (ops_self[i[non_tie]]*r[non_tie]*~ops_other[j[non_tie]]).quaternion
+
+        return quat.reshape(shape_original+(4,)),np.stack([i,j],axis=-1).reshape(shape_original+(2,))
 
 
     def disorientation_angle(self: MyType,
@@ -1246,18 +1550,14 @@ class Orientation(Rotation,Crystal):
         omega : npt.NDArray[np.floating]
             Disorientation angle.
 
-        Notes
-        -----
-        Requires same crystal family for both orientations.
-
         References
         ----------
         Lionel Germain, personal communication.
         """
-        q_abs = np.abs((self*~other).quaternion)
-
         if self.family != other.family:
             return self.disorientation(other).as_axis_angle(pair=True)[1]
+
+        q_abs = np.abs((self*~other).quaternion)
 
         match self.family:
             case 'cubic':

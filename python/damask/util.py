@@ -27,6 +27,7 @@ from typing import TextIO as _TextIO
 import h5py as _h5py
 import numpy as _np
 from numpy import typing as _npt
+from scipy.optimize import linprog as _linprog
 
 from . import version as _version
 from ._typehints import FileHandleText as _FileHandleText
@@ -368,6 +369,72 @@ def scale_to_coprime(v: _FloatSequence,
         raise ValueError(f'invalid result "{m}" for input "{v}"')
 
     return m
+
+
+def irredundant_constraints(rows: _npt.NDArray[_np.floating],
+                            base: _npt.NDArray[_np.floating] | None = None) -> _npt.NDArray[_np.floating]:
+    """
+    Remove duplicate and redundant constraints from a system of homogeneous linear inequalities.
+
+    Parameters
+    ----------
+    rows : numpy.ndarray, shape (K,d)
+        Constraints a_k . x >= 0, one per row. No row may be zero.
+        May be empty (K = 0).
+    base : numpy.ndarray, shape (B,d), optional
+        Further constraints that always apply, but are not returned.
+        Constraints that are implied by these are removed as well.
+
+    Returns
+    -------
+    rows : numpy.ndarray, shape (K',d)
+        Subset of the given constraints that is sufficient to describe the same set of solutions.
+        The order of the constraints is preserved.
+
+    Notes
+    -----
+    The constraints define a convex cone with its apex at the origin.
+    Constraints that are identical up to a positive factor (after normalization and rounding
+    to nine decimal places) are reduced to the first occurrence.
+    A constraint is redundant if the smallest value of a_k . x over the cone
+    given by all remaining (and base) constraints is not negative, which is tested
+    by a linear program over the unit cube, i.e., K linear programs are solved.
+    The redundancy test uses a tolerance of 1e-9.
+
+    Examples
+    --------
+    The constraint x + y >= 0 is implied by x >= 0 and y >= 0, and the second
+    x >= 0 is a duplicate:
+
+    >>> import numpy as np
+    >>> import damask
+    >>> damask.util.irredundant_constraints(np.array([[1,0],[0,1],[1,1],[2,0]]))
+    array([[1, 0],
+           [0, 1]])
+    """
+    rows = _np.asarray(rows)
+    if rows.ndim != 2:
+        raise ValueError(f'rows must be a 2D array, got shape {rows.shape}')
+    d = rows.shape[1]
+    if len(rows) == 0:
+        return rows.copy()
+
+    unit = rows/_np.linalg.norm(rows,axis=1,keepdims=True)
+    first = _np.sort(_np.unique(_np.round(unit,9)+0.,axis=0,return_index=True)[1])
+    rows,unit = rows[first],unit[first]
+    base = _np.zeros((0,d)) if base is None else base
+
+    keep = _np.ones(len(rows),dtype=bool)
+    for k in range(len(rows)):
+        others = keep.copy()
+        others[k] = False
+        A = _np.vstack([unit[others],base])
+        res = _linprog(unit[k],A_ub=-A if len(A) else None,b_ub=_np.zeros(len(A)) if len(A) else None,
+                       bounds=[(-1.,1.)]*d)
+        if res.status == 0 and res.fun is not None and res.fun > -1.e-9:
+            keep[k] = False                                                                         # smallest value over remaining cone is >= 0
+
+    return rows[keep]
 
 
 def project_equal_angle(vector: _npt.NDArray[_np.floating],
