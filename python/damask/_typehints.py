@@ -3,7 +3,8 @@
 
 from os import PathLike
 from collections.abc import Sequence
-from typing import Any, Literal, BinaryIO, TextIO, TypedDict
+from types import EllipsisType
+from typing import Any, BinaryIO, Literal, SupportsIndex, TextIO, TypedDict
 
 import numpy as np
 import numpy.typing as npt
@@ -12,6 +13,8 @@ import numpy.typing as npt
 FloatSequence = npt.NDArray[np.floating] | Sequence[float]
 IntSequence = npt.NDArray[np.integer] | Sequence[int]
 StrSequence = npt.NDArray[np.str_] | Sequence[str]
+
+ShapeLike = int | np.integer | npt.NDArray[np.integer] | Sequence[int | np.integer]
 
 FileHandleText = (
     TextIO
@@ -65,6 +68,15 @@ SeedLike = (
 RNGLike = (
     np.random.Generator
     | np.random.BitGenerator
+)
+
+ArrayIndexLike = (
+    SupportsIndex
+    | slice
+    | EllipsisType
+    | npt.NDArray[np.bool_ | np.integer]
+    | Sequence[int]
+    | None
 )
 
 # https://peps.python.org/pep-0655/

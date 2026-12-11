@@ -480,7 +480,7 @@ def mul(me, other):
         other_p = other.quaternion[1:]
         R = me.__class__(np.append(me_q*other_q - np.dot(me_p,other_p),
                                    me_q*other_p + other_q*me_p + _P * np.cross(me_p,other_p)))
-        return R._standardize()
+        return R._canonical()
     elif isinstance(other, np.ndarray):
         if other.shape == (3,):
             A = me.quaternion[0]**2.0 - np.dot(me.quaternion[1:],me.quaternion[1:])
@@ -889,6 +889,7 @@ def test_random(np_rng):
     p = []
     for i in range(10):
         R = Rotation.from_random(N,np_rng)
+        assert (R.quaternion[...,0] >= 0.).all()
         assert np.abs(np.mean(R.as_quaternion()**2,axis=0)-0.25 < 0.01).all()
         assert np.abs(np.mean(R.as_matrix(),axis=0) < 0.01).all()
         assert np.abs(np.mean(R.as_axis_angle(pair=True)[0]**2,axis=0) - 1./3. < 0.01).all()
@@ -972,12 +973,12 @@ def test_append_list(np_rng,shape):
     else:
         assert np.logical_and(s[0,...] == r[0,...], s[-1,...] == p[-1,...]).all()
 
-@pytest.mark.parametrize('quat,standardized',[
+@pytest.mark.parametrize('quat,canonical',[
                                               ([-1,0,0,0],[1,0,0,0]),
                                               ([-0.5,-0.5,-0.5,-0.5],[0.5,0.5,0.5,0.5]),
                                              ])
-def test_standardization(quat,standardized):
-    assert Rotation(quat)._standardize() == Rotation(standardized)
+def test_canonicalization(quat,canonical):
+    assert Rotation(quat)._canonical() == Rotation(canonical)
 
 @pytest.mark.parametrize('shape,length',[
                                          ((2,3,4),2),

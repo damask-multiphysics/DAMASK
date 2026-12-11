@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-import builtins
 import copy
 import re
 import sys
@@ -11,7 +10,7 @@ import scipy
 from scipy.spatial.transform import Rotation as ScipyRotation
 
 from . import grid, tensor, util
-from ._typehints import FloatSequence, IntSequence, RNGLike, SeedLike
+from ._typehints import ArrayIndexLike, FloatSequence, IntSequence, RNGLike, SeedLike, ShapeLike
 
 
 class AxisAngleTuple(NamedTuple):
@@ -151,8 +150,7 @@ class Rotation:
 
 
     def __getitem__(self: MyType,
-                    item: Union[tuple[Union[None, int, slice, "builtins.ellipsis"], ...],
-                                int, bool, np.bool_, np.ndarray]) -> MyType:
+                    item: ArrayIndexLike | tuple[ArrayIndexLike, ...]) -> MyType:
         """
         Return self[item].
 
@@ -338,16 +336,16 @@ class Rotation:
         """
         if isinstance(other,Rotation):
             blend = util.shapeblender( self.shape,other.shape)
-            s_m   = util.shapeshifter( self.shape,blend,mode='right')
-            s_o   = util.shapeshifter(other.shape,blend,mode='left')
+            shape_self  = util.shapeshifter( self.shape,blend,mode='right')
+            shape_other = util.shapeshifter(other.shape,blend,mode='left')
 
-            q_m = self.quaternion[...,0].reshape(s_m + (1,))
-            p_m = self.quaternion[...,1:].reshape(s_m + (3,))
-            q_o = other.quaternion[...,0].reshape(s_o + (1,))
-            p_o = other.quaternion[...,1:].reshape(s_o + (3,))
+            q_self = self.quaternion[...,0].reshape(shape_self + (1,))
+            p_self = self.quaternion[...,1:].reshape(shape_self + (3,))
+            q_other = other.quaternion[...,0].reshape(shape_other + (1,))
+            p_other = other.quaternion[...,1:].reshape(shape_other + (3,))
 
-            q = q_m*q_o - np.einsum('...i,...i',p_m,p_o)[...,np.newaxis]
-            p = q_m*p_o + q_o*p_m + _P * np.cross(p_m,p_o)
+            q = q_self*q_other - np.einsum('...i,...i',p_self,p_other)[...,np.newaxis]
+            p = q_self*p_other + q_other*p_self + _P * np.cross(p_self,p_other)
             return self.copy(Rotation.from_quaternion(np.concatenate([q,p],axis=-1),
                                                       accept_homomorph=True,normalize=True))
         else:
@@ -477,11 +475,11 @@ class Rotation:
         (12, 12, 3, 3)
         """
         def rotate_vector(q,vector):
-            p_m = q[...,1:]
-            q_m = q[...,0]
-            return  np.expand_dims(q_m**2 - np.einsum('...i,...i',p_m,p_m), -1) * vector \
-                  + np.expand_dims(2. * np.einsum('...i,...i',p_m,vector), -1) * p_m \
-                  + np.expand_dims(2. * _P * q_m, -1) * np.cross(p_m,vector)
+            p   = q[...,1:]
+            q_0 = q[...,0]
+            return  np.expand_dims(q_0**2 - np.einsum('...i,...i',p,p), -1) * vector \
+                  + np.expand_dims(2. * np.einsum('...i,...i',p,vector), -1) * p \
+                  + np.expand_dims(2. * _P * q_0, -1) * np.cross(p,vector)
 
         if isinstance(other, np.ndarray):
             obs = (util.shapeblender(self.shape,other.shape[:-1])+other.shape[-1:])[self.ndim:]
@@ -502,8 +500,8 @@ class Rotation:
     apply = __matmul__
 
 
-    def _standardize(self: MyType) -> MyType:
-        """Standardize quaternion (ensure positive real hemisphere)."""
+    def _canonical(self: MyType) -> MyType:
+        """Canonicalize quaternion (ensure positive real hemisphere)."""
         self.quaternion[self.quaternion[...,0] < 0.] *= -1.
         return self
 
@@ -546,7 +544,7 @@ class Rotation:
 
 
     def reshape(self: MyType,
-                newshape: int | IntSequence,
+                newshape: ShapeLike,
                 order: Literal['C','F','A'] = 'C') -> MyType:
         """
         Reshape array.
@@ -573,7 +571,7 @@ class Rotation:
 
 
     def broadcast_to(self: MyType,
-                     shape: int | IntSequence,
+                     shape: ShapeLike,
                      mode: Literal['left', 'right'] = 'right') -> MyType:
         """
         Broadcast array.
@@ -670,12 +668,12 @@ class Rotation:
             Misorientation angle.
         """
         blend = util.shapeblender( self.shape,other.shape)
-        s_m   = util.shapeshifter( self.shape,blend,mode='right')
-        s_o   = util.shapeshifter(other.shape,blend,mode='left')
+        shape_self  = util.shapeshifter( self.shape,blend,mode='right')
+        shape_other = util.shapeshifter(other.shape,blend,mode='left')
 
-        q_m = self.quaternion.reshape(s_m + (4,))
-        q_o = other.quaternion.reshape(s_o + (4,))
-        q_0 = np.abs(np.einsum('...i,...i', q_m, q_o))
+        q_self  = self.quaternion.reshape(shape_self + (4,))
+        q_other = other.quaternion.reshape(shape_other + (4,))
+        q_0 = np.abs(np.einsum('...i,...i', q_self, q_other))
 
         return 2.*np.arccos(np.clip(np.round(q_0,15),None,1.))
 
@@ -1248,7 +1246,7 @@ class Rotation:
 
     @classmethod
     def from_random(cls,
-                    shape: int | IntSequence | None = None,
+                    shape: ShapeLike | None = None,
                     rng: RNGLike | SeedLike | None = None) -> 'Rotation':
         """
         Initialize with samples from a uniform distribution.
@@ -1279,14 +1277,14 @@ class Rotation:
         s = np.max(np.abs(q), axis=-1, keepdims=True)
         q /= (s * np.sqrt(np.einsum('...i,...i',q_s := q/s, q_s)[...,np.newaxis]))
 
-        return cls(q[:] if shape is None else q)._standardize()
+        return cls(q[:] if shape is None else q)._canonical()
 
 
     @classmethod
     def from_ODF(cls,
                  weights: npt.NDArray[np.floating],
                  phi: npt.NDArray[np.floating],
-                 shape: int | IntSequence | None = None,
+                 shape: ShapeLike | None = None,
                  degrees: bool = False,
                  fractions: bool = True,
                  rng: RNGLike | SeedLike | None = None) -> 'Rotation':
@@ -1340,7 +1338,7 @@ class Rotation:
         dg = 1. if fractions else _dg(phi,degrees)
         dV_V = dg * np.maximum(0.,weights.squeeze())
 
-        N = 1 if shape is None else np.prod(shape).astype(int)
+        N = 1 if shape is None else np.prod(np.asarray(shape)).astype(int)
         return cls.from_Euler_angles(phi[util.hybrid_IA(dV_V,N,rng)],degrees).reshape(() if shape is None else shape)
 
 
@@ -1348,7 +1346,7 @@ class Rotation:
     def from_spherical_component(cls,
                                  center: 'Rotation',
                                  sigma: float,
-                                 shape: int | IntSequence | None = None,
+                                 shape: ShapeLike | None = None,
                                  degrees: bool = False,
                                  rng: RNGLike | SeedLike | None = None) -> 'Rotation':
         """
@@ -1393,7 +1391,7 @@ class Rotation:
         """
         rng = np.random.default_rng(rng)
         sigma = np.radians(sigma) if degrees else sigma
-        N = 1 if shape is None else np.prod(shape)
+        N = 1 if shape is None else np.prod(np.asarray(shape))
         u,Theta  = (rng.random((N,2)) * 2. * np.array([1.,np.pi]) - np.array([1.,0.])).T
         omega = abs(rng.normal(scale=sigma,size=N))
         p = np.column_stack([np.sqrt(1.-u**2)*np.cos(Theta),
@@ -1408,7 +1406,7 @@ class Rotation:
                              crystal: IntSequence,
                              sample: IntSequence,
                              sigma: float = 0.,
-                             shape: int | IntSequence | None = None,
+                             shape: ShapeLike | None = None,
                              degrees: bool = False,
                              rng: RNGLike | SeedLike | None = None) -> 'Rotation':
         """
@@ -1487,7 +1485,7 @@ class Rotation:
         if np.isclose(ax_align[3],0.): ax_align[:3] = np.array([1.,0.,0.])
         R_align = cls.from_axis_angle(ax_align if ax_align[3] > 0. else -ax_align,normalize=True)
 
-        N = 1 if shape is None else np.prod(shape).astype(int)
+        N = 1 if shape is None else np.prod(np.asarray(shape)).astype(int)
         u,Theta = (rng.random((N,2)) * 2. * np.array([1.,np.pi]) - np.array([1.,0.])).T
         omega = rng.normal(scale=sigma_,size=N)
         p = np.column_stack([np.sqrt(1.-u**2)*np.cos(Theta),

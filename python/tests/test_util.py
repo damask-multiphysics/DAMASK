@@ -299,7 +299,6 @@ def test_NestedDefaultDict():
     d['a']['b']['c'] = 'hello'
     d.to_regular() == {'a':{'b':{'c':'hello'}}}
 
-
 @pytest.mark.parametrize('d1,d2',[({1:np.ones(3)},{1:np.ones(3)}),
                                   ({1:{2:np.ones(3)}},{1:{2:np.ones(3)}}),
                                   ({'one':1.0},{'one':1}),
@@ -316,6 +315,34 @@ def test_dict_equal_equal(d1,d2):
                                  ])
 def test_dict_equal_not_equal(d1,d2):
     assert not util.dict_equal(d1,d2)
+
+
+@pytest.mark.parametrize('rows,base,kept',[([[1,0],[0,1],[1,1],[2,0]],None,[0,1]),                  # sum and duplicate
+                                           ([[1,0],[0,1]],[[1,0]],[1]),                              # implied by base
+                                           ([[1,0],[-1,0]],None,[0,1]),                              # half spaces are not redundant
+                                           ([[0,1,0],[1,1,0],[1,0,1],[1,0,0]],None,[0,2,3])])
+def test_irredundant_constraints_examples(rows,base,kept):
+    rows = np.array(rows,dtype=float)
+    result = util.irredundant_constraints(rows,None if base is None else np.array(base,dtype=float))
+    assert np.array_equal(result,rows[kept])
+
+def test_irredundant_constraints_same_cone(np_rng):
+    # random constraints, kept subset describes the same cone
+    rows = np_rng.normal(size=(30,3))
+    kept = util.irredundant_constraints(rows)
+    x = np_rng.normal(size=(20000,3))
+    assert np.array_equal(np.all(x@rows.T >= 0,axis=-1),np.all(x@kept.T >= 0,axis=-1))
+
+@pytest.mark.parametrize('shape',[(0,2),(0,3)])
+def test_irredundant_constraints_empty(shape):
+    rows = np.empty(shape)
+    assert util.irredundant_constraints(rows).shape == shape
+    assert util.irredundant_constraints(rows,base=np.ones((1,shape[1]))).shape == shape
+
+def test_irredundant_constraints_invalid_shape():
+    with pytest.raises(ValueError, match='2D'):
+        util.irredundant_constraints(np.array([1.,0.,0.]))
+
 
 def test_open_text_close_on_exception(tmp_path):
     fd = tmp_path/'x.txt'
