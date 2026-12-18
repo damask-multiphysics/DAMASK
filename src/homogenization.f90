@@ -215,7 +215,7 @@ module homogenization
 
     module function homogenization_mobility(ce) result(mobility)
       integer, intent(in) :: ce
-      real(pREAL), dimension(:,:), allocatable :: mobility
+      real(pREAL), dimension(:,:,:,:), allocatable :: mobility
     end function homogenization_mobility
 
     module subroutine homogenization_chemical_setField(mu, comp, Delta_t, ce)

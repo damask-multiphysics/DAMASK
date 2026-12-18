@@ -366,38 +366,44 @@ subroutine form_residual(da_local,solution_current_local,r_vec,dummy,err_PETSc)
   PetscObject :: dummy
   PetscErrorCode :: err_PETSc
 
-  Vec, dimension(N_components) :: mobility_global, &
+  Vec, dimension(N_components,3,3) :: mobility_global, &
                                   mobility_local
-  type(tScal),dimension(N_components) :: mobility_scal
+  type(tScal),dimension(N_components,3,3) :: mobility_scal
   PetscReal, dimension(:,:,:,:), pointer :: mu, &
                                             r
   real(pREAL),dimension(3,N_components) :: mu_grad_forward, &
                                            mu_grad_backward, &
                                            flux_forward, &
                                            flux_backward
-  real(pREAL), dimension(3,N_components,N_components) :: mobility_forward, &
+  real(pREAL), dimension(3,3,N_components,N_components) :: mobility_forward, &
                                                          mobility_backward
-  integer :: ce, i, j, k, dir, com_i, com_j
-  real(pREAL), dimension(N_components,N_components) :: mobility
+  integer :: ce, i, j, k, dir_diff, dir_grad, com_i, com_j
+  real(pREAL), dimension(N_components,N_components,3,3) :: mobility
 
 
-  call VecSet(r_vec,0.0_pREAL,err_PETSc); CHKERRQ(err_PETSc)
+  call VecSet(r_vec,0.0_pREAL,err_PETSc)
+  CHKERRQ(err_PETSc)
   call DMDAVecGetArray(da_local,r_vec,r,err_PETSc)
   CHKERRQ(err_PETSc)
   call DMDAVecGetArray(da_local,solution_current_local,mu,err_PETSc)
   CHKERRQ(err_PETSc)
 
   do com_i = 1, N_components
-    call DMGetGlobalVector(da_local,mobility_global(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMGetLocalVector(da_local,mobility_local(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
-    call VecSet(mobility_global(com_i),0.0_pREAL,err_PETSc)
-    CHKERRQ(err_PETSc)
-    call VecSet(mobility_local(com_i),0.0_pREAL,err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMDAVecGetArray(da_local,mobility_global(com_i),mobility_scal(com_i)%scal,err_PETSc)
-    CHKERRQ(err_PETSc)
+    do dir_diff = 1, 3
+      do dir_grad = 1, 3
+        call DMGetGlobalVector(da_local,mobility_global(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMGetLocalVector(da_local,mobility_local(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+        call VecSet(mobility_global(com_i,dir_diff,dir_grad),0.0_pREAL,err_PETSc)
+        CHKERRQ(err_PETSc)
+        call VecSet(mobility_local(com_i,dir_diff,dir_grad),0.0_pREAL,err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMDAVecGetArray(da_local,mobility_global(com_i,dir_diff,dir_grad), &
+                                      mobility_scal(com_i,dir_diff,dir_grad)%scal,err_PETSc)
+        CHKERRQ(err_PETSc)
+      end do
+    end do
   end do
 
   ce = 0
@@ -406,39 +412,84 @@ subroutine form_residual(da_local,solution_current_local,r_vec,dummy,err_PETSc)
     ! Get mobility tensor
     mobility = homogenization_mobility(ce)
     do com_i = 1, N_components
-      mobility_scal(com_i)%scal(0:N_components-1,i-1,j-1,k-1) = mobility(com_i,1:N_components)
+      do dir_diff = 1, 3
+        do dir_grad = 1, 3
+          mobility_scal(com_i,dir_diff,dir_grad)%scal(0:N_components-1,i-1,j-1,k-1) &
+                                                               = mobility(com_i,1:N_components,dir_diff,dir_grad)
+        end do
+      end do
     end do
   end do; end do; end do
 
   do com_i = 1, N_components
-    call DMDAVecRestoreArray(da_local,mobility_global(com_i),mobility_scal(com_i)%scal,err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMGlobalToLocalBegin(da_local,mobility_global(com_i),INSERT_VALUES,mobility_local(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMGlobalToLocalEnd  (da_local,mobility_global(com_i),INSERT_VALUES,mobility_local(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMRestoreGlobalVector(da_local,mobility_global(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMDAVecGetArray(da_local,mobility_local(com_i),mobility_scal(com_i)%scal,err_PETSc)
-    CHKERRQ(err_PETSc)
+    do dir_diff = 1, 3
+      do dir_grad = 1, 3
+        call DMDAVecRestoreArray(da_local,mobility_global(com_i,dir_diff,dir_grad), &
+                                               mobility_scal(com_i,dir_diff,dir_grad)%scal,err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMGlobalToLocalBegin(da_local,mobility_global(com_i,dir_diff,dir_grad),INSERT_VALUES, &
+                                           mobility_local(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMGlobalToLocalEnd  (da_local,mobility_global(com_i,dir_diff,dir_grad),INSERT_VALUES, &
+                                           mobility_local(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMDAVecGetArray(da_local,mobility_local(com_i,dir_diff,dir_grad), &
+                                      mobility_scal(com_i,dir_diff,dir_grad)%scal,err_PETSc)
+        CHKERRQ(err_PETSc)
+      end do
+    end do
   end do
+
+  do com_i = 1, N_components
+    do dir_diff = 1, 3
+      do dir_grad = 1, 3
+        call DMRestoreGlobalVector(da_local,mobility_global(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+      end do
+    end do
+  end do
+
 
   ce = 0
   do k = cells3offset, cells3offset+cells3-1; do j = 0, cells(2)-1; do i = 0, cells(1)-1
     ce = ce + 1
     do com_i = 1, N_components
-       mobility_forward(1,com_i,:)   =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                     +   mobility_scal(com_i)%scal(:,i+1,j  ,k  ))/2
-       mobility_forward(2,com_i,:)   =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                     +   mobility_scal(com_i)%scal(:,i  ,j+1,k  ))/2
-       mobility_forward(3,com_i,:)   =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                     +   mobility_scal(com_i)%scal(:,i  ,j  ,k+1))/2
-       mobility_backward(1,com_i,:)  =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                     +   mobility_scal(com_i)%scal(:,i-1,j  ,k  ))/2
-       mobility_backward(2,com_i,:)  =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                     +   mobility_scal(com_i)%scal(:,i  ,j-1,k  ))/2
-       mobility_backward(3,com_i,:)  =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                     +   mobility_scal(com_i)%scal(:,i  ,j  ,k-1))/2
+       mobility_forward(1,1,com_i,:)   =  (mobility_scal(com_i,1,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,1)%scal(:,i+1,j  ,k  ))/2
+       mobility_forward(1,2,com_i,:)   =  (mobility_scal(com_i,1,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,2)%scal(:,i+1,j  ,k  ))/2
+       mobility_forward(1,3,com_i,:)   =  (mobility_scal(com_i,1,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,3)%scal(:,i+1,j  ,k  ))/2
+       mobility_forward(2,1,com_i,:)   =  (mobility_scal(com_i,2,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,1)%scal(:,i  ,j+1,k  ))/2
+       mobility_forward(2,2,com_i,:)   =  (mobility_scal(com_i,2,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,2)%scal(:,i  ,j+1,k  ))/2
+       mobility_forward(2,3,com_i,:)   =  (mobility_scal(com_i,2,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,3)%scal(:,i  ,j+1,k  ))/2
+       mobility_forward(3,1,com_i,:)   =  (mobility_scal(com_i,3,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,1)%scal(:,i  ,j  ,k+1))/2
+       mobility_forward(3,2,com_i,:)   =  (mobility_scal(com_i,3,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,2)%scal(:,i  ,j  ,k+1))/2
+       mobility_forward(3,3,com_i,:)   =  (mobility_scal(com_i,3,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,3)%scal(:,i  ,j  ,k+1))/2
+       mobility_backward(1,1,com_i,:)  =  (mobility_scal(com_i,1,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,1)%scal(:,i-1,j  ,k  ))/2
+       mobility_backward(1,2,com_i,:)  =  (mobility_scal(com_i,1,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,2)%scal(:,i-1,j  ,k  ))/2
+       mobility_backward(1,3,com_i,:)  =  (mobility_scal(com_i,1,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,3)%scal(:,i-1,j  ,k  ))/2
+       mobility_backward(2,1,com_i,:)  =  (mobility_scal(com_i,2,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,1)%scal(:,i  ,j-1,k  ))/2
+       mobility_backward(2,2,com_i,:)  =  (mobility_scal(com_i,2,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,2)%scal(:,i  ,j-1,k  ))/2
+       mobility_backward(2,3,com_i,:)  =  (mobility_scal(com_i,2,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,3)%scal(:,i  ,j-1,k  ))/2
+       mobility_backward(3,1,com_i,:)  =  (mobility_scal(com_i,3,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,1)%scal(:,i  ,j  ,k-1))/2
+       mobility_backward(3,2,com_i,:)  =  (mobility_scal(com_i,3,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,2)%scal(:,i  ,j  ,k-1))/2
+       mobility_backward(3,3,com_i,:)  =  (mobility_scal(com_i,3,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,3)%scal(:,i  ,j  ,k-1))/2
     end do
 
     ! get potential gradients
@@ -454,13 +505,15 @@ subroutine form_residual(da_local,solution_current_local,r_vec,dummy,err_PETSc)
     flux_backward = 0.0_pREAL
     do com_i = 1, N_components
       do com_j = 1, N_components
-        do dir = 1, 3
-          flux_forward (dir,com_i) = flux_forward (dir,com_i) &
-                                   + mobility_forward(dir,com_i,com_j) &
-                                   * mu_grad_forward(dir,com_j)
-          flux_backward(dir,com_i) = flux_backward(dir,com_i) &
-                                   + mobility_backward(dir,com_i,com_j) &
-                                   * mu_grad_backward(dir,com_j)
+        do dir_diff = 1, 3
+          do dir_grad = 1, 3
+            flux_forward (dir_diff,com_i) = flux_forward (dir_diff,com_i) &
+                                          + mobility_forward(dir_diff,dir_grad,com_i,com_j) &
+                                          * mu_grad_forward(dir_grad,com_j)
+            flux_backward(dir_diff,com_i) = flux_backward(dir_diff,com_i) &
+                                          + mobility_backward(dir_diff,dir_grad,com_i,com_j) &
+                                          * mu_grad_backward(dir_grad,com_j)
+          end do
         end do
       end do
     end do
@@ -472,18 +525,23 @@ subroutine form_residual(da_local,solution_current_local,r_vec,dummy,err_PETSc)
     r(0:N_components-1,i,j,k) = c(1:N_components,i+1,j+1,k+1-cells3offset) &
                               - c_lastinc(1:N_components,i+1,j+1,k+1-cells3offset)
     do com_i = 0, N_components-1
-      do dir = 1, 3
+      do dir_diff = 1, 3
         r(com_i,i,j,k) = r(com_i,i,j,k) &
-                       - (flux_forward (dir,com_i+1) - flux_backward(dir,com_i+1))*Delta_t_/delta(dir)
+                       - (flux_forward (dir_diff,com_i+1) - flux_backward(dir_diff,com_i+1))*Delta_t_/delta(dir_diff)
       end do
     end do
   end do; end do; end do
 
   do com_i = 1, N_components
-    call DMDAVecRestoreArray(da_local,mobility_local(com_i),mobility_scal(com_i)%scal,err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMRestoreLocalVector(da_local,mobility_local(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
+    do dir_diff = 1, 3
+      do dir_grad = 1, 3
+        call DMDAVecRestoreArray(da_local,mobility_local(com_i,dir_diff,dir_grad), &
+                                          mobility_scal(com_i,dir_diff,dir_grad)%scal,err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMRestoreLocalVector(da_local,mobility_local(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+      end do
+    end do
   end do
 
   call DMDAVecRestoreArray(da_local,solution_current_local,mu,err_PETSc)
@@ -505,14 +563,14 @@ subroutine form_jacobian(da_local,solution_current_local,Jac_mat,Jac_pre_mat,dum
   PetscObject :: dummy
   PetscErrorCode :: err_PETSc
 
-  Vec, dimension(N_components) :: mobility_global, &
+  Vec, dimension(N_components,3,3) :: mobility_global, &
                                   mobility_local
-  type(tScal),dimension(N_components) :: mobility_scal
+  type(tScal),dimension(N_components,3,3) :: mobility_scal
   PetscReal, dimension(:,:,:,:), pointer :: mu
-  real(pREAL), dimension(3,N_components,N_components) :: mobility_forward, &
+  real(pREAL), dimension(3,3,N_components,N_components) :: mobility_forward, &
                                                          mobility_backward
-  integer :: ce, i, j, k, dir, com, com_i
-  real(pREAL), dimension(N_components,N_components) ::  mobility
+  integer :: ce, i, j, k, dir_diff, dir_grad, com, com_i, com_j
+  real(pREAL), dimension(N_components,N_components,3,3) ::  mobility
 #if PETSC_VERSION_MINOR<23
   MatStencil,dimension(4,7*N_components) :: col
   MatStencil,dimension(4,N_components) :: row
@@ -525,39 +583,64 @@ subroutine form_jacobian(da_local,solution_current_local,Jac_mat,Jac_pre_mat,dum
 !--------------------------------------------------------------------------------------------------
 ! get mobilities
   do com_i = 1, N_components
-    call DMGetGlobalVector(da_local,mobility_global(com_i),err_PETSc);
-    CHKERRQ(err_PETSc)
-    call DMGetLocalVector(da_local,mobility_local(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
-    call VecSet(mobility_global(com_i),0.0_pREAL,err_PETSc)
-    CHKERRQ(err_PETSc)
-    call VecSet(mobility_local(com_i),0.0_pREAL,err_PETSc);
-    CHKERRQ(err_PETSc)
-    call DMDAVecGetArray(da_local,mobility_global(com_i),mobility_scal(com_i)%scal,err_PETSc)
-    CHKERRQ(err_PETSc)
+    do dir_diff = 1, 3
+      do dir_grad = 1, 3
+        call DMGetGlobalVector(da_local,mobility_global(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMGetLocalVector(da_local,mobility_local(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+        call VecSet(mobility_global(com_i,dir_diff,dir_grad),0.0_pREAL,err_PETSc)
+        CHKERRQ(err_PETSc)
+        call VecSet(mobility_local(com_i,dir_diff,dir_grad),0.0_pREAL,err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMDAVecGetArray(da_local,mobility_global(com_i,dir_diff,dir_grad), &
+                                          mobility_scal(com_i,dir_diff,dir_grad)%scal,err_PETSc)
+        CHKERRQ(err_PETSc)
+      end do
+    end do
   end do
 
   ce = 0
   do k = 1+cells3offset, cells3offset+cells3; do j = 1, cells(2); do i = 1, cells(1)
     ce = ce + 1
-   ! Get mobility tensor
+    ! Get mobility tensor
     mobility = homogenization_mobility(ce)
     do com_i = 1, N_components
-      mobility_scal(com_i)%scal(:,i-1,j-1,k-1) = mobility(com_i,:)
+      do dir_diff = 1, 3
+        do dir_grad = 1, 3
+          mobility_scal(com_i,dir_diff,dir_grad)%scal(0:N_components-1,i-1,j-1,k-1) &
+                                                  = mobility(com_i,1:N_components,dir_diff,dir_grad)
+        end do
+      end do
     end do
   end do; end do; end do
 
   do com_i = 1, N_components
-    call DMDAVecRestoreArray(da_local,mobility_global(com_i),mobility_scal(com_i)%scal,err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMGlobalToLocalBegin(da_local,mobility_global(com_i),INSERT_VALUES,mobility_local(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMGlobalToLocalEnd  (da_local,mobility_global(com_i),INSERT_VALUES,mobility_local(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMRestoreGlobalVector(da_local,mobility_global(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMDAVecGetArray(da_local,mobility_local(com_i),mobility_scal(com_i)%scal,err_PETSc)
-    CHKERRQ(err_PETSc)
+    do dir_diff = 1, 3
+      do dir_grad = 1, 3
+        call DMDAVecRestoreArray(da_local,mobility_global(com_i,dir_diff,dir_grad), &
+                                          mobility_scal(com_i,dir_diff,dir_grad)%scal,err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMGlobalToLocalBegin(da_local,mobility_global(com_i,dir_diff,dir_grad),INSERT_VALUES, &
+                                           mobility_local(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMGlobalToLocalEnd  (da_local,mobility_global(com_i,dir_diff,dir_grad),INSERT_VALUES, &
+                                           mobility_local(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMDAVecGetArray(da_local,mobility_local(com_i,dir_diff,dir_grad), &
+                                        mobility_scal(com_i,dir_diff,dir_grad)%scal,err_PETSc)
+        CHKERRQ(err_PETSc)
+      end do
+    end do
+  end do
+
+  do com_i = 1, N_components
+    do dir_diff = 1, 3
+      do dir_grad = 1, 3
+        call DMRestoreGlobalVector(da_local,mobility_global(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+      end do
+    end do
   end do
 
 !--------------------------------------------------------------------------------------------------
@@ -645,31 +728,58 @@ subroutine form_jacobian(da_local,solution_current_local,Jac_mat,Jac_pre_mat,dum
     end do
 
     do com_i = 1, N_components
-      mobility_forward(1,com_i,:)   =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                      + mobility_scal(com_i)%scal(:,i+1,j  ,k  ))/2
-      mobility_forward(2,com_i,:)   =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                      + mobility_scal(com_i)%scal(:,i  ,j+1,k  ))/2
-      mobility_forward(3,com_i,:)   =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                      + mobility_scal(com_i)%scal(:,i  ,j  ,k+1))/2
-      mobility_backward(1,com_i,:)  =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                      + mobility_scal(com_i)%scal(:,i-1,j  ,k  ))/2
-      mobility_backward(2,com_i,:)  =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                      + mobility_scal(com_i)%scal(:,i  ,j-1,k  ))/2
-      mobility_backward(3,com_i,:)  =  (mobility_scal(com_i)%scal(:,i  ,j  ,k  ) &
-                                      + mobility_scal(com_i)%scal(:,i  ,j  ,k-1))/2
+       mobility_forward(1,1,com_i,:)   =  (mobility_scal(com_i,1,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,1)%scal(:,i+1,j  ,k  ))/2
+       mobility_forward(1,2,com_i,:)   =  (mobility_scal(com_i,1,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,2)%scal(:,i+1,j  ,k  ))/2
+       mobility_forward(1,3,com_i,:)   =  (mobility_scal(com_i,1,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,3)%scal(:,i+1,j  ,k  ))/2
+       mobility_forward(2,1,com_i,:)   =  (mobility_scal(com_i,2,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,1)%scal(:,i  ,j+1,k  ))/2
+       mobility_forward(2,2,com_i,:)   =  (mobility_scal(com_i,2,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,2)%scal(:,i  ,j+1,k  ))/2
+       mobility_forward(2,3,com_i,:)   =  (mobility_scal(com_i,2,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,3)%scal(:,i  ,j+1,k  ))/2
+       mobility_forward(3,1,com_i,:)   =  (mobility_scal(com_i,3,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,1)%scal(:,i  ,j  ,k+1))/2
+       mobility_forward(3,2,com_i,:)   =  (mobility_scal(com_i,3,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,2)%scal(:,i  ,j  ,k+1))/2
+       mobility_forward(3,3,com_i,:)   =  (mobility_scal(com_i,3,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,3)%scal(:,i  ,j  ,k+1))/2
+       mobility_backward(1,1,com_i,:)  =  (mobility_scal(com_i,1,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,1)%scal(:,i-1,j  ,k  ))/2
+       mobility_backward(1,2,com_i,:)  =  (mobility_scal(com_i,1,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,2)%scal(:,i-1,j  ,k  ))/2
+       mobility_backward(1,3,com_i,:)  =  (mobility_scal(com_i,1,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,1,3)%scal(:,i-1,j  ,k  ))/2
+       mobility_backward(2,1,com_i,:)  =  (mobility_scal(com_i,2,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,1)%scal(:,i  ,j-1,k  ))/2
+       mobility_backward(2,2,com_i,:)  =  (mobility_scal(com_i,2,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,2)%scal(:,i  ,j-1,k  ))/2
+       mobility_backward(2,3,com_i,:)  =  (mobility_scal(com_i,2,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,2,3)%scal(:,i  ,j-1,k  ))/2
+       mobility_backward(3,1,com_i,:)  =  (mobility_scal(com_i,3,1)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,1)%scal(:,i  ,j  ,k-1))/2
+       mobility_backward(3,2,com_i,:)  =  (mobility_scal(com_i,3,2)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,2)%scal(:,i  ,j  ,k-1))/2
+       mobility_backward(3,3,com_i,:)  =  (mobility_scal(com_i,3,3)%scal(:,i  ,j  ,k  ) &
+                                       +   mobility_scal(com_i,3,3)%scal(:,i  ,j  ,k-1))/2
     end do
 
     Jac(1:N_components,1:7*N_components:7) = &
              matmul(math_eye(N_components),homogenization_compositionTangent(mu(:,i,j,k),Delta_t_,ce))
 
-    do dir = 1, 3
-      Jac(1:N_components,1:    7*N_components:7) = Jac(1:N_components,1:7*N_components:7) &
-                                                 + (mobility_forward (dir,:,:) + mobility_backward(dir,:,:))  &
-                                                    * Delta_t_/delta(dir)**2
-      Jac(1:N_components,1+dir:7*N_components:7) = Jac(1:N_components,1+dir:7*N_components:7) &
-                                                 - mobility_forward (dir,:,:) * Delta_t_/delta(dir)**2
-      Jac(1:N_components,4+dir:7*N_components:7) = Jac(1:N_components,4+dir:7*N_components:7) &
-                                                 - mobility_backward(dir,:,:) * Delta_t_/delta(dir)**2
+    do dir_diff = 1, 3
+      do dir_grad = 1, 3
+        Jac(1:N_components,1:    7*N_components:7) = Jac(1:N_components,1:7*N_components:7) &
+                                                   + (mobility_forward (dir_diff,dir_grad,:,:) &
+                                                   + mobility_backward(dir_diff,dir_grad,:,:))  &
+                                                   * Delta_t_/delta(dir_diff)**2
+        Jac(1:N_components,1+dir_diff:7*N_components:7) = Jac(1:N_components,1+dir_diff:7*N_components:7) &
+                                                   - mobility_forward (dir_diff,dir_grad,:,:) * Delta_t_/delta(dir_diff)**2
+        Jac(1:N_components,4+dir_diff:7*N_components:7) = Jac(1:N_components,4+dir_diff:7*N_components:7) &
+                                                   - mobility_backward(dir_diff,dir_grad,:,:) * Delta_t_/delta(dir_diff)**2
+      end do
     end do
 #if PETSC_VERSION_MINOR<23
     call MatSetValuesStencil(Jac_mat,int(N_components,pPETSCINT),row,int(7*N_components,pPETSCINT),&
@@ -691,10 +801,15 @@ subroutine form_jacobian(da_local,solution_current_local,Jac_mat,Jac_pre_mat,dum
   CHKERRQ(err_PETSc)
 
   do com_i = 1, N_components
-    call DMDAVecRestoreArray(da_local,mobility_local(com_i),mobility_scal(com_i)%scal,err_PETSc)
-    CHKERRQ(err_PETSc)
-    call DMRestoreLocalVector(da_local,mobility_local(com_i),err_PETSc)
-    CHKERRQ(err_PETSc)
+    do dir_diff = 1, 3
+      do dir_grad = 1, 3
+        call DMDAVecRestoreArray(da_local,mobility_local(com_i,dir_diff,dir_grad),&
+                                          mobility_scal(com_i,dir_diff,dir_grad)%scal,err_PETSc)
+        CHKERRQ(err_PETSc)
+        call DMRestoreLocalVector(da_local,mobility_local(com_i,dir_diff,dir_grad),err_PETSc)
+        CHKERRQ(err_PETSc)
+      end do
+    end do
   end do
   call DMDAVecRestoreArray(da_local,solution_current_local,mu,err_PETSc)
   CHKERRQ(err_PETSc)

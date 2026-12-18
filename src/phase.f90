@@ -415,7 +415,7 @@ module phase
 
     module function phase_get_mobility(co,ce) result(mobility)
       integer, intent(in) :: co, ce
-      real(pREAL), dimension(:,:),allocatable :: mobility
+      real(pREAL), dimension(:,:,:,:),allocatable :: mobility
     end function phase_get_mobility
 
     module subroutine phase_chemical_setField(comp,Delta_t,co,ce)

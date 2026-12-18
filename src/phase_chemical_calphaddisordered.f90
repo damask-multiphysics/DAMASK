@@ -323,15 +323,17 @@ module function calphaddisordered_mobility(ph,en) result(mobility)
   integer, intent(in) :: &
     ph, &
     en
-  real(pREAL), dimension(:,:),allocatable :: mobility
+  real(pREAL), dimension(:,:,:,:),allocatable :: mobility
 
   integer :: com
 
   associate(prm => param(ph))
 
-    allocate(mobility(prm%N_components-1,prm%N_components-1), source=0.0_pREAL)
+    allocate(mobility(prm%N_components-1,prm%N_components-1,3,3), source=0.0_pREAL)
     do com = 1, prm%N_components-1
-      mobility(com,com) = prm%Mobility(com)
+      mobility(com,com,1,1) = prm%Mobility(com)
+      mobility(com,com,2,2) = prm%Mobility(com)
+      mobility(com,com,3,3) = prm%Mobility(com)
     end do
 
   end associate

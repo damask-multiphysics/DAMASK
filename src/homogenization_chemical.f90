@@ -157,12 +157,12 @@ end function homogenization_compositionTangent
 module function homogenization_mobility(ce) result(mobility)
 
   integer, intent(in) :: ce
-  real(pREAL), dimension(:,:), allocatable :: mobility
+  real(pREAL), dimension(:,:,:,:), allocatable :: mobility
 
   integer :: co,N_components
 
   N_components = homogenization_chemical_Ncomponents(material_ID_homogenization(ce))
-  allocate(mobility(N_components-1,N_components-1),source = 0.0_pREAL)
+  allocate(mobility(N_components-1,N_components-1,3,3),source = 0.0_pREAL)
   do co = 1, homogenization_Nconstituents(material_ID_homogenization(ce))
     mobility = mobility + phase_get_mobility(co,ce)
   end do
