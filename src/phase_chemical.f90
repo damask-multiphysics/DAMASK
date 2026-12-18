@@ -56,7 +56,7 @@ submodule(phase) chemical
 
     module function calphaddisordered_mobility(ph,en) result(mobility)
       integer, intent(in) :: ph, en
-      real(pREAL), dimension(:,:),allocatable :: mobility
+      real(pREAL), dimension(:,:,:,:),allocatable :: mobility
     end function calphaddisordered_mobility
 
     module function quadenergy_init() result(myChemicalEnergy)
@@ -81,7 +81,7 @@ submodule(phase) chemical
 
     module function quadenergy_mobility(ph,en) result(mobility)
       integer, intent(in) :: ph, en
-      real(pREAL), dimension(:,:),allocatable :: mobility
+      real(pREAL), dimension(:,:,:,:),allocatable :: mobility
     end function quadenergy_mobility
 
 
@@ -219,7 +219,7 @@ end subroutine phase_chemical_setField
 module function phase_get_mobility(co,ce) result(mobility)
 
   integer, intent(in) :: co, ce
-  real(pREAL), dimension(:,:),allocatable :: mobility
+  real(pREAL), dimension(:,:,:,:),allocatable :: mobility
 
   integer :: &
     ph, en
