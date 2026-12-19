@@ -210,7 +210,7 @@ class Orientation(Rotation,Crystal):
 
 
     def __mul__(self: MyType,
-                other: Union[Rotation, 'Orientation']) -> MyType:
+                other: Rotation) -> MyType:
         """
         Return self*other.
 
@@ -1107,16 +1107,15 @@ class Orientation(Rotation,Crystal):
 
 
     def in_disorientation_FZ(self,
-                             other: Union[Crystal,CrystalFamily,None] = None,
+                             family_other: Union[Crystal,CrystalFamily,None] = None,
                              ) -> np.bool_ | npt.NDArray[np.bool_]:
         """
         Check whether orientation falls into fundamental zone (FZ) of disorientations.
 
         Parameters
         ----------
-        other : Crystal or str, optional
-            Crystal (including Orientation) or crystal family of the second crystal.
-            Only the crystal family of other is used.
+        family_other : Crystal or str, optional
+            Crystal family of the second crystal.
             Defaults to the crystal family of self.
 
         Returns
@@ -1147,14 +1146,14 @@ class Orientation(Rotation,Crystal):
         https://doi.org/10.1107/S0021889808016373
         """
         q = self.copy()._canonical().quaternion
-        if other is None:
-            family_other = self.family
-        elif isinstance(other, Crystal):
-            family_other = other.family
+        if family_other is None:
+            family_other_ = self.family
+        elif isinstance(family_other, Crystal):
+            family_other_ = family_other.family
         else:
-            family_other = other
-        if family_other != self.family:
-            return Orientation._in_disorientation_FZ_general(q,self.family,family_other)
+            family_other_ = family_other
+        if family_other_ != self.family:
+            return Orientation._in_disorientation_FZ_general(q,self.family,family_other_)
         return self._in_disorientation_FZ_same_family(q)
 
 
@@ -1244,8 +1243,7 @@ class Orientation(Rotation,Crystal):
     def disorientation(self: MyType, other: MyType,
                        return_operators: Literal[True] = True) -> DisorientationTuple:
         ...
-    def disorientation(self: MyType,
-                       other: MyType,
+    def disorientation(self: MyType, other: MyType,
                        return_operators: bool = False) -> MyType |  DisorientationTuple:
         """
         Calculate disorientation between self and given other orientation.
