@@ -3953,4 +3953,10 @@ epoch	solver	wall time/s	system time/s	user time/s	memory/kB	tag	OMP_NUM_THREADS
 1797863422.1034093	spectral_polarization	80.09	1.18	157.7	187420	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
 1797863503.507063	spectral_polarization	81.29	1.36	159.85	186684	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
 1797863560.6331792	spectral_Galerkin	57.01	2.29	110.34	161436	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
-1797863624.0118983	spectral_Galerkin	63.27	2.75	122.51	161084	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797863624.0118985	spectral_Galerkin	63.27	2.75	122.51	161084	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797887646.431697	spectral_basic	55.05	0.7	108.1	165564	ab32410d32b898bfe74d56430389c5d56e0baf11	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797887701.344544	spectral_basic	54.8	0.64	107.67	164604	ab32410d32b898bfe74d56430389c5d56e0baf11	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797887785.4610243	spectral_polarization	84.0	1.32	165.28	186688	ab32410d32b898bfe74d56430389c5d56e0baf11	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797887866.4399004	spectral_polarization	80.87	1.3	159.03	186704	ab32410d32b898bfe74d56430389c5d56e0baf11	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797887922.7103758	spectral_Galerkin	56.16	2.13	108.93	163144	ab32410d32b898bfe74d56430389c5d56e0baf11	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797887980.1694403	spectral_Galerkin	57.35	2.35	110.97	161436	ab32410d32b898bfe74d56430389c5d56e0baf11	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
