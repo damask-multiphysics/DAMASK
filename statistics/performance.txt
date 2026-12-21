@@ -3948,3 +3948,9 @@ epoch	solver	wall time/s	system time/s	user time/s	memory/kB	tag	OMP_NUM_THREADS
 1797637936.308946	spectral_polarization	80.89	1.42	158.99	186400	ba06c6fb0159ae9f78a3d7ea457eff9082c9320a	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
 1797637996.1468885	spectral_Galerkin	59.73	2.44	115.63	159348	ba06c6fb0159ae9f78a3d7ea457eff9082c9320a	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
 1797638055.77668	spectral_Galerkin	59.52	2.43	115.28	160972	ba06c6fb0159ae9f78a3d7ea457eff9082c9320a	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797863287.271428	spectral_basic	54.25	0.62	106.57	165564	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797863341.8870926	spectral_basic	54.5	0.69	107.01	164920	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797863422.1034093	spectral_polarization	80.09	1.18	157.7	187420	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797863503.507063	spectral_polarization	81.29	1.36	159.85	186684	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797863560.6331792	spectral_Galerkin	57.01	2.29	110.34	161436	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
+1797863624.0118983	spectral_Galerkin	63.27	2.75	122.51	161084	2dcb18609ce299a92d9ab8ffd41fe83a9b1442dd	2	IntelLLVM 2025.2.1	3.24.0	Linux 6.8.0-87-generic	Intel(R) Xeon(R) CPU E5-2687W v3 @ 3.10GHz	40
