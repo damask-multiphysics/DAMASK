@@ -2252,6 +2252,7 @@ class Result:
                                               +f' ({dataset.dtype.metadata["unit"]})',              # type: ignore[index]
                                               dataset,component_names=get_component_names(dataset))
 
+                v.time = self._times[int(inc.split(prefix_inc)[-1])]
                 v.save(out_dir/f'{self.fname.stem}_inc{inc.split(prefix_inc)[-1].zfill(N_digits)}',
                        parallel=parallel)
 

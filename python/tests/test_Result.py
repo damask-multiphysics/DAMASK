@@ -525,6 +525,8 @@ def test_export_vtk(request,tmp_path,res_path,update,patch_execution_stamp,patch
     result.export_VTK(output,target_dir=tmp_path,parallel=False)
     fname = fname.split('.')[0]+f'_inc{inc:0>2}.vti'
     v = VTK.load(tmp_path/fname)
+    assert v.time == result.times[0]
+    v.time = None
     v.comments = ['n/a']
     v.save(tmp_path/fname,parallel=False)
     with open(tmp_path/fname,'rb') as f:
@@ -562,6 +564,13 @@ def test_vtk_custom_path(tmp_path,single_phase):
     export_dir = tmp_path/'export_dir'
     single_phase.export_VTK(mode='point',target_dir=export_dir,parallel=False)
     assert set(os.listdir(export_dir)) == set([f'{single_phase.fname.stem}_inc{i:02}.vtp' for i in range(0,40+1,4)])
+
+@pytest.mark.parametrize('mode,extension',[('cell','vti'),('point','vtp')])
+def test_vtk_time(tmp_path,single_phase,mode,extension):
+    single_phase.export_VTK(mode=mode,target_dir=tmp_path,parallel=False)
+    for fname in tmp_path.glob(f'{single_phase.fname.stem}_inc*.{extension}'):
+        inc = int(fname.stem.split('_inc')[-1])
+        assert VTK.load(fname).time == single_phase._times[inc]
 
 def test_export_DREAM3D(tmp_path,res_path,h5py_dataset_iterator):
     result = Result(res_path/'2phase_irregularGrid_tensionX_material.hdf5').view(increments=0)  # compare the initial data only

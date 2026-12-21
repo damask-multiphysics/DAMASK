@@ -271,6 +271,31 @@ def test_comments(tmp_path,default):
     new = VTK.load(tmp_path/'with_comments.vti')
     assert new.comments == ['this is a comment']
 
+def test_time(tmp_path,default):
+    assert default.time is None
+    v = default.copy()
+    v.time = 0.15
+    assert v.time == 0.15
+    v.save(tmp_path/'with_time',parallel=False)
+    assert VTK.load(tmp_path/'with_time.vti').time == 0.15
+    v.time = None
+    assert v.time is None
+    assert default.time is None
+
+def test_time_set_preserved(default):
+    v = default.copy()
+    v.time = 0.15
+    assert v.set('D',np.ones(default.N_cells)).time == 0.15
+    assert 'TimeValue' in v.as_ASCII()
+
+@pytest.mark.xfail(util.version(vtkVersion.GetVTKVersion()) < '9.7.0',
+                   reason = 'not available in VTK < 9.7')
+def test_time_VTKHDF(tmp_path,default):
+    v = default.copy()
+    v.time = 0.15
+    v.save_VTKHDF(tmp_path/'with_time')
+    assert VTK.load(tmp_path/'with_time.vtkhdf').time == 0.15
+
 def test_compare_reference_polyData(assert_allclose,update,res_path):
     points=np.dstack((np.linspace(0.,1.,10),np.linspace(0.,2.,10),np.linspace(-1.,1.,10))).squeeze()
     polyData = VTK.from_poly_data(points).set('coordinates',points)

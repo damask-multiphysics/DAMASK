@@ -22,6 +22,7 @@ from vtkmodules.vtkCommonCore import (
     vtkVersion,
     vtkPoints,
     vtkStringArray,
+    vtkDoubleArray,
     vtkLookupTable,
 )
 
@@ -160,7 +161,7 @@ class VTK:
 
     @property
     def comments(self) -> list[str]:
-        """Comments in vtkdata"""                                                                   # noqa: D415
+        """Comments in vtkdata."""
         field_data = self.vtk_data.GetFieldData()
         for a in range(field_data.GetNumberOfArrays()):
             if field_data.GetArrayName(a) == 'comments':
@@ -184,6 +185,35 @@ class VTK:
         for c in comments:
             s.InsertNextValue(c)
         self.vtk_data.GetFieldData().AddArray(s)
+
+
+    @property
+    def time(self) -> float | None:
+        """Physical time of the data."""
+        field_data = self.vtk_data.GetFieldData()
+        if (t := field_data.GetArray('TimeValue')) is not None:
+            return float(t.GetValue(0))
+        return None
+
+    @time.setter
+    def time(self,
+             time: float | None):
+        """
+        Set physical time.
+
+        Parameters
+        ----------
+        time : float or None
+            Physical simulation time. None removes existing time information.
+        """
+        field_data = self.vtk_data.GetFieldData()
+        field_data.RemoveArray('TimeValue')
+        if time is not None:
+            t = vtkDoubleArray()
+            t.SetName('TimeValue')
+            t.SetNumberOfTuples(1)
+            t.SetValue(0,float(time))
+            field_data.AddArray(t)
 
 
     @property
