@@ -400,7 +400,7 @@ function tNode_asScalar(self) result(scalar)
       scalar => self
     class default
       nullify(scalar)
-      call IO_error(706_pI16,trim(self%asFormattedStr()),'is not a scalar',emph=[1])
+      call IO_error(706,trim(self%asFormattedStr()),'is not a scalar',emph=[1])
   end select
 
 end function tNode_asScalar
@@ -420,7 +420,7 @@ function tNode_asList(self) result(list)
       list => self
     class default
       nullify(list)
-      call IO_error(706_pI16,trim(self%asFormattedStr()),'is not a list',emph=[1])
+      call IO_error(706,trim(self%asFormattedStr()),'is not a list',emph=[1])
   end select
 
 end function tNode_asList
@@ -440,7 +440,7 @@ function tNode_asDict(self) result(dict)
       dict => self
     class default
       nullify(dict)
-      call IO_error(706_pI16,trim(self%asFormattedStr()),'is not a dict',emph=[1])
+      call IO_error(706,trim(self%asFormattedStr()),'is not a dict',emph=[1])
   end select
 
 end function tNode_asDict
@@ -607,7 +607,7 @@ function tList_as2dReal(self)
 
   do i = 1, size(self)
     row_data => self%get_list(i)
-    if (size(row_data) /= size(tList_as2dReal,2)) call IO_error(709,ext_msg='inconsistent column count in tList_as2dReal')
+    if (size(row_data) /= size(tList_as2dReal,2)) call IO_error(709,'inconsistent column count in tList_as2dReal')
     tList_as2dReal(i,:) = self%get_as1dReal(i)
   end do
 
@@ -744,7 +744,7 @@ function tList_get(self,idx) result(node)
 
 
   if (idx < 1 .or. idx > size(self)) &
-    call IO_error(150,ext_msg='tList_get @ '//IO_intAsStr(idx)//' of '//IO_intAsStr(size(self)) )
+    call IO_error(150,'tList_get @',idx,'of',size(self),emph=[2])
   item => self%first
   do i = 2, idx
     item => item%next
@@ -1041,9 +1041,9 @@ function tDict_index(self,key) result(keyIndex)
 
   if (item%key /= key) &
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
 
 end function tDict_index
@@ -1063,7 +1063,7 @@ function tDict_key(self,idx) result(key)
 
 
   if (idx < 1 .or. idx > size(self)) &
-    call IO_error(150,ext_msg='tDict_key @ '//IO_intAsStr(idx)//' of '//IO_intAsStr(size(self)) )
+    call IO_error(150,'tDict_key @',idx,'of',size(self),emph=[2])
   item => self%first
   do i = 2, idx
     item => item%next
@@ -1150,9 +1150,9 @@ function tDict_get(self,key,defaultVal) result(node)
     node => defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
@@ -1236,9 +1236,9 @@ function tDict_get_asReal(self,key,defaultVal) result(nodeAsReal)
     nodeAsReal = defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
@@ -1267,7 +1267,7 @@ function tDict_get_as1dReal_sized(self,key,defaultVal,requiredSize) result(nodeA
         if (present(requiredSize)) then
           allocate(nodeAs1dReal(requiredSize),source = content%asReal())
         else
-          call IO_error(706_pI16,trim(content%asFormattedStr()),'is not a list of reals',emph=[1])
+          call IO_error(706,trim(content%asFormattedStr()),'is not a list of reals',emph=[1])
         end if
       class is(tList)
         nodeAs1dReal = content%as1dReal()
@@ -1276,17 +1276,17 @@ function tDict_get_as1dReal_sized(self,key,defaultVal,requiredSize) result(nodeA
     nodeAs1dReal = defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
   if (present(requiredSize)) then
     if (requiredSize /= size(nodeAs1dReal)) &
-      call IO_error(146,ext_msg=key, &
-                    label1='actual',ID1=size(nodeAs1dReal), &
-                    label2='required',ID2=requiredSize)
+      call IO_error(146,key, &
+                    IO_EOL,'actual',size(nodeAs1dReal), &
+                    IO_EOL,'required',requiredSize,emph=[1,4])
   end if
 
 end function tDict_get_as1dReal_sized
@@ -1318,7 +1318,7 @@ function tDict_get_as1dReal_chunked(self,key,defaultVal,requiredChunks) result(n
       class is(tList)
         list_outer => self%get_list(key)
         if (size(list_outer) /= size(requiredChunks)) &
-          call IO_error(709,'list "'//list_outer%asFormattedStr()//'" is not of length '//IO_intAsStr(size(requiredChunks)))
+          call IO_error(709,'list',list_outer%asFormattedStr(),'is not of length',size(requiredChunks),emph=[2])
         do i = 1, size(requiredChunks)
           node_inner => list_outer%get(i)
           select type(node_inner)
@@ -1327,11 +1327,10 @@ function tDict_get_as1dReal_chunked(self,key,defaultVal,requiredChunks) result(n
             class is(tList)
               list_inner => node_inner%asList()
               if (size(list_inner%as1dReal()) /= requiredChunks(i)) &
-                  call IO_error(709,'entry "'//key//'" is not of length '//IO_intAsStr(requiredChunks(i)),&
-                                'position',i)
+                call IO_error(709,'entry',key,'is not of length',requiredChunks(i),'position',i,emph=[2])
               nodeAs1dReal(sum(requiredChunks(:i-1))+1:sum(requiredChunks(:i))) = list_inner%as1dReal()
             class default
-              call IO_error(706_pI16,trim(node_inner%asFormattedStr()),'is neither a real nor a list of reals',emph=[1])
+              call IO_error(706,trim(node_inner%asFormattedStr()),'is neither a real nor a list of reals',emph=[1])
           end select
         end do
     end select
@@ -1347,9 +1346,9 @@ function tDict_get_as1dReal_chunked(self,key,defaultVal,requiredChunks) result(n
     end if
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
@@ -1378,14 +1377,14 @@ function tDict_get_as2dReal(self,key,defaultVal,requiredShape) result(nodeAs2dRe
     nodeAs2dReal = defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
   if (present(requiredShape)) then
-    if (any(requiredShape /= shape(nodeAs2dReal))) call IO_error(146,ext_msg=key)
+    if (any(requiredShape /= shape(nodeAs2dReal))) call IO_error(146,key,emph=[1])
   end if
 
 end function tDict_get_as2dReal
@@ -1415,11 +1414,11 @@ function tDict_get_as2dReal_a(self,key,requiredShape) result(nodeAs2dReal)
     list => self%get_list(key)
     nodeAs2dReal = list%as2dReal()
   else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
   end if
 
   if (present(requiredShape)) then
-    if (any(requiredShape /= shape(nodeAs2dReal))) call IO_error(146,ext_msg=key)
+    if (any(requiredShape /= shape(nodeAs2dReal))) call IO_error(146,key,emph=[1])
   end if
 
 end function tDict_get_as2dReal_a
@@ -1447,7 +1446,7 @@ function tDict_get_as2dReal_b(self,key,defaultVal,requiredShape) result(nodeAs2d
   end if
 
   if (present(requiredShape)) then
-    if (any(requiredShape /= shape(nodeAs2dReal))) call IO_error(146,ext_msg=key)
+    if (any(requiredShape /= shape(nodeAs2dReal))) call IO_error(146,key,emph=[1])
   end if
 
 end function tDict_get_as2dReal_b
@@ -1473,9 +1472,9 @@ function tDict_get_asInt(self,key,defaultVal) result(nodeAsInt)
     nodeAsInt = defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
@@ -1504,7 +1503,7 @@ function tDict_get_as1dInt(self,key,defaultVal,requiredSize) result(nodeAs1dInt)
         if (present(requiredSize)) then
           allocate(nodeAs1dInt(requiredSize),source = content%asInt())
         else
-          call IO_error(706_pI16,trim(content%asFormattedStr()),'is not a list of integers',emph=[1])
+          call IO_error(706,trim(content%asFormattedStr()),'is not a list of integers',emph=[1])
         end if
       class is(tList)
         nodeAs1dInt = content%as1dInt()
@@ -1513,17 +1512,17 @@ function tDict_get_as1dInt(self,key,defaultVal,requiredSize) result(nodeAs1dInt)
     nodeAs1dInt = defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
   if (present(requiredSize)) then
     if (requiredSize /= size(nodeAs1dInt)) &
-      call IO_error(146,ext_msg=key, &
-                    label1='actual',ID1=size(nodeAs1dInt), &
-                    label2='required',ID2=requiredSize)
+      call IO_error(146,key, &
+                    IO_EOL,'actual',size(nodeAs1dInt), &
+                    IO_EOL,'required',requiredSize,emph=[1,4])
   end if
 
 end function tDict_get_as1dInt
@@ -1549,9 +1548,9 @@ function tDict_get_asBool(self,key,defaultVal) result(nodeAsBool)
     nodeAsBool = defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
@@ -1578,9 +1577,9 @@ function tDict_get_as1dBool(self,key,defaultVal) result(nodeAs1dBool)
     nodeAs1dBool = defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
@@ -1607,9 +1606,9 @@ function tDict_get_asStr(self,key,defaultVal) result(nodeAsStr)
     nodeAsStr = defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 
@@ -1636,9 +1635,9 @@ function tDict_get_as1dStr(self,key,defaultVal) result(nodeAs1dStr)
     nodeAs1dStr = defaultVal
   else
 #ifndef __GFORTRAN__
-    call IO_error(143_pI16,key,'not in',join_str_array(self%keys()),emph=[1,3])
+    call IO_error(143,key,'not in',join_str_array(self%keys()),emph=[1,3])
 #else
-    call IO_error(143_pI16,key,'not found',emph=[1])
+    call IO_error(143,key,'not found',emph=[1])
 #endif
   end if
 

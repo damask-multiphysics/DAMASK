@@ -261,7 +261,7 @@ module function plastic_dislotungsten_init() result(myPlasticity)
 
 !--------------------------------------------------------------------------------------------------
 !  exit if any parameter is out of range
-    if (extmsg /= '') call IO_error(211,ext_msg=trim(extmsg))
+    if (extmsg /= '') call IO_error(211,trim(adjustl(extmsg)),emph=[1])
 
   end do
 

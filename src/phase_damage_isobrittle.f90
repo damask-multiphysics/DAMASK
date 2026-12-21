@@ -91,7 +91,7 @@ module function isobrittle_init() result(mySources)
       end associate
 
 
-      if (extmsg /= '') call IO_error(211,ext_msg=trim(extmsg)//'(damage_isobrittle)')
+      if (extmsg /= '') call IO_error(211,trim(adjustl(extmsg)),'(damage_isobrittle)',emph=[1])
     end if
 
   end do

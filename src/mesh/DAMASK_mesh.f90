@@ -79,7 +79,7 @@ program DAMASK_mesh
   num_mesh   => num_solver%get_dict('mesh', defaultVal = emptyDict)
   max_cutback = num_mesh%get_asInt('N_cutback_max', defaultVal = 3)
   if (max_cutback < 0) &
-    call IO_error(301_pI16, 'Maximum cutback level', 'N_cutback_max', 'must be >= 0', emph = [2])
+    call IO_error(301, 'Maximum cutback level', 'N_cutback_max', 'must be >= 0', emph = [2])
 
 !--------------------------------------------------------------------------------------------------
 ! parse load life, do all necessary checks for correct BC, and output load case information
@@ -275,7 +275,7 @@ function parse_and_print_load_cases(load_steps) result(load_cases)
     do m = 1, size(BCs_mechanical)
       BC_mechanical => BCs_mechanical%get_dict(m)
       if (BC_mechanical%contains('label') .and. BC_mechanical%contains('tag')) then
-        call IO_error(812_pI16, '"label" and "tag" are given for boundary condition', m, emph=[2])
+        call IO_error(812, 'label', 'and', 'tag', 'are given for boundary condition', m, emph=[1,3,5])
       elseif (BC_mechanical%contains('label')) then
         BC_label = BC_mechanical%get_asStr('label')
         boundary = findloc(mesh_BCLabels, BC_label, dim = 1)
@@ -283,7 +283,7 @@ function parse_and_print_load_cases(load_steps) result(load_cases)
           rank_has_bc = .false.
         else
           if (known_BC(boundary)) &                                                                 ! duplicated label/tag
-            call IO_error(812_pI16, 'duplicated entries: label', trim(BC_label), 'and tag', &
+            call IO_error(812, 'duplicated entries: label', trim(BC_label), 'and tag', &
                           mesh_boundariesIS(boundary), emph = [2,4])
           rank_has_bc = .true.
           known_BC(boundary) = .true.
@@ -296,18 +296,18 @@ function parse_and_print_load_cases(load_steps) result(load_cases)
           rank_has_bc = .false.
         else
           if (known_BC(boundary)) &                                                                 ! duplicated tag/label
-            call IO_error(812_pI16, 'duplicated entries: tag', BC_tag, 'and label', &
+            call IO_error(812, 'duplicated entries: tag', BC_tag, 'and label', &
                           trim(mesh_BCLabels(boundary)), emph = [2, 4])
           rank_has_bc = .true.
           known_BC(boundary) = .true.
         end if
       else
-        call IO_error(812_pI16, 'neither "label" nor "tag" given for boundary condition', m, emph=[2])
+        call IO_error(812, 'neither', 'label', 'nor', 'tag', 'given for boundary condition', m, emph=[2,4,6])
       end if
       call MPI_Reduce(rank_has_bc, has_bc, 1_MPI_INTEGER_KIND, MPI_LOGICAL, MPI_LOR, &
                       0_MPI_INTEGER_KIND, MPI_COMM_WORLD, err_MPI)
       if (worldrank == 0 .and. .not. has_bc) &
-          call IO_error(812_pI16, 'label', trim(BC_label), 'not defined', emph = [2])
+          call IO_error(812, 'label', trim(BC_label), 'not defined', emph = [2])
 
 !--------------------------------------------------------------------------------------------------
 ! read BC data
@@ -368,10 +368,10 @@ function parse_and_print_load_cases(load_steps) result(load_cases)
           do component = 1, int(dimPlex)
             if (popcnt(BC%active(component)) > 1) then
               if (use_label(boundary)) then
-                call IO_error(812_pI16, 'more than one condition specified for component', &
+                call IO_error(812, 'more than one condition specified for component', &
                               component, IO_EOL, 'in loadcase', l, '/ label', trim(BC_label), emph = [2,5,7])
               else
-                call IO_error(812_pI16, 'more than one condition specified for component', &
+                call IO_error(812, 'more than one condition specified for component', &
                               component, IO_EOL, 'in loadcase', l, '/ tag', BC_tag, emph = [2,5,7])
               end if
             end if
@@ -386,22 +386,22 @@ function parse_and_print_load_cases(load_steps) result(load_cases)
     step_discretization => load_step%get_dict('discretization')
     load_cases(l)%t = step_discretization%get_asReal('t')
     if (load_cases(l)%t < 0.0_pREAL) &
-      call IO_error(301_pI16, 'loadcase', l, 'has non-positive time step length', 't', emph = [2,4])
+      call IO_error(301, 'loadcase', l, 'has non-positive time step length', 't', emph = [2,4])
 
     load_cases(l)%N = step_discretization%get_asInt('N')
     if (load_cases(l)%N < 1) &
-      call IO_error(301_pI16, 'loadcase', l, 'has non-positive number of steps', 'N', emph = [2,4])
+      call IO_error(301, 'loadcase', l, 'has non-positive number of steps', 'N', emph = [2,4])
 
     load_cases(l)%r = step_discretization%get_asReal('r', defaultVal = 1.0_pREAL)
     if (load_cases(l)%r <= 0.0_pREAL) &
-      call IO_error(301_pI16, 'loadcase', l, 'has non-positive geometric progression ratio', 'r', emph = [2,4])
+      call IO_error(301, 'loadcase', l, 'has non-positive geometric progression ratio', 'r', emph = [2,4])
 
     if (load_step%get_asStr('f_out', defaultVal = 'n/a') == 'n/a') then
       load_cases(l)%f_out = huge(0)
     else
       load_cases(l)%f_out = load_step%get_asInt('f_out', defaultVal = 1)
       if (load_cases(l)%f_out < 1) &
-        call IO_error(301_pI16, 'loadcase', l, 'has non-positive output frequency', 'f_out', emph = [2,4])
+        call IO_error(301, 'loadcase', l, 'has non-positive output frequency', 'f_out', emph = [2,4])
     end if
 
     load_cases(l)%estimate_rate = (load_step%get_asBool('estimate_rate', defaultVal = .true.) .and. l>1)

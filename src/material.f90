@@ -124,7 +124,7 @@ subroutine parse()
 
 
   if (maxval(discretization_materialAt) > size(materials)) &
-    call IO_error(155,ext_msg='More materials requested than found in material.yaml')
+    call IO_error(155,'More materials requested than found in material.yaml')
 
   material_name_phase          = phases%keys()
   material_name_homogenization = homogenizations%keys()
@@ -171,7 +171,7 @@ subroutine parse()
         call IO_error(147)
 
     end do
-    if (dNeq(sum(v_of(ma,:)),1.0_pREAL,1.e-9_pREAL)) call IO_error(153,ext_msg='constituent')
+    if (dNeq(sum(v_of(ma,:)),1.0_pREAL,1.e-9_pREAL)) call IO_error(153,'constituent')
 
     item => item%next
   end do

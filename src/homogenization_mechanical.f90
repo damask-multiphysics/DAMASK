@@ -251,7 +251,7 @@ subroutine parseMechanical()
       case('RGC')
         mechanical_type(ho) = MECHANICAL_RGC_ID
       case default
-        call IO_error(500,ext_msg=mechanical%get_asStr('type'))
+        call IO_error(500,mechanical%get_asStr('type'),emph=[1])
     end select
   end do
 

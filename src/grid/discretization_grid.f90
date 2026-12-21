@@ -153,9 +153,9 @@ subroutine discretization_grid_init()
     materialAt_global(:) = materialAt_global(:) + 1                                                 ! convert to one-based indexing (Fortran)
     n_labels = size(labels)
     if (any(materialAt_global < 1)) &
-      call IO_error(180_pI16,'material ID < 1')
+      call IO_error(180,'material ID < 1')
     if (size(materialAt_global) /= product(cells)) &
-      call IO_error(180_pI16,'mismatch in # of material IDs and cells')
+      call IO_error(180,'mismatch in # of material IDs and cells')
     fname = CLI_geomFile
     if (scan(fname,'/') /= 0) fname = fname(scan(fname,'/',.true.)+1:)
     call result_openJobFile(parallel=.false.)
@@ -167,7 +167,7 @@ subroutine discretization_grid_init()
 
   call MPI_Bcast(cells,3_MPI_INTEGER_KIND,MPI_INTEGER,0_MPI_INTEGER_KIND,MPI_COMM_WORLD,err_MPI)
   call parallelization_chkerr(err_MPI)
-  if (cells(1) < 2) call IO_error(844_pI16,'cells(1) must be larger than 1')
+  if (cells(1) < 2) call IO_error(844,'cells(1) must be larger than 1')
   call MPI_Bcast(geomSize,3_MPI_INTEGER_KIND,MPI_DOUBLE,0_MPI_INTEGER_KIND,MPI_COMM_WORLD,err_MPI)
   call parallelization_chkerr(err_MPI)
   call MPI_Bcast(origin,3_MPI_INTEGER_KIND,MPI_DOUBLE,0_MPI_INTEGER_KIND,MPI_COMM_WORLD,err_MPI)
@@ -188,14 +188,14 @@ subroutine discretization_grid_init()
     print '(2x,a,a)', '- ', trim(labels(i))
   end do
 
-  if (worldsize>cells(3)) call IO_error(894_pI16,'number of processes exceeds cells(3)')
+  if (worldsize>cells(3)) call IO_error(894,'number of processes exceeds cells(3)')
 
   call fftw_mpi_init()
   devNull = fftw_mpi_local_size_3d(int(cells(3),C_INTPTR_T),int(cells(2),C_INTPTR_T),int(cells(1)/2+1,C_INTPTR_T), &
                                    MPI_COMM_WORLD_F90, &
                                    cells3_, &                                                       ! domain cells size along z
                                    cells3Offset_)                                                   ! domain cells offset along z
-  if (cells3_==0_C_INTPTR_T) call IO_error(894_pI16,'Cannot distribute MPI processes')
+  if (cells3_==0_C_INTPTR_T) call IO_error(894,'Cannot distribute MPI processes')
 
   cells3       = int(cells3_)
   cells3Offset = int(cells3Offset_)

@@ -147,8 +147,8 @@ program DAMASK_grid
   stagItMax  = num_grid%get_asInt('N_staggered_iter_max',defaultVal=10)
   maxCutBack = num_grid%get_asInt('N_cutback_max',defaultVal=3)
 
-  if (stagItMax < 0)    call IO_error(301,ext_msg='N_staggered_iter_max')
-  if (maxCutBack < 0)   call IO_error(301,ext_msg='N_cutback_max')
+  if (stagItMax < 0)    call IO_error(301,'N_staggered_iter_max',emph=[1])
+  if (maxCutBack < 0)   call IO_error(301,'N_cutback_max',emph=[1])
 
 
   if (worldrank == 0) then
@@ -201,7 +201,7 @@ program DAMASK_grid
       grid_mechanical_restartWrite => grid_mechanical_FEM_restartWrite
 
     case default
-      call IO_error(601_pI16,trim(solver%get_asStr('mechanical')), 'is not a valid grid solver type', emph=[1])
+      call IO_error(601,trim(solver%get_asStr('mechanical')), 'is not a valid grid solver type', emph=[1])
 
   end select
 
@@ -511,7 +511,7 @@ function parse_and_print_load_cases(load_steps, solver) result(load_cases)
       select case (step_mech%key(m))
         case ('L','dot_F','F_dot','F')                                                              ! assign values for the deformation BC matrix
           if (load_cases(l)%deformation%myType /= '') &
-            call IO_error(830_pI16, 'load case', l, 'only one of L, F_dot, or F allowed in mechanical BC', emph=[2])
+            call IO_error(830, 'load case', l, 'only one of L, F_dot, or F allowed in mechanical BC', emph=[2])
           load_cases(l)%deformation%myType = step_mech%key(m)
           if (load_cases(l)%deformation%myType == 'dot_F') then
             call IO_warning(10, 'dot_F', 'is deprecated in favor of', 'F_dot',emph=[1,3])
@@ -520,7 +520,7 @@ function parse_and_print_load_cases(load_steps, solver) result(load_cases)
           call get_masked_tensor(load_cases(l)%deformation%values,load_cases(l)%deformation%mask,step_mech%get_list(m))
         case ('dot_P','P','P_dot')
           if (load_cases(l)%stress%myType /= '') &
-            call IO_error(830_pI16, 'load case', l, 'only one of P or P_dot allowed in mechanical BC', emph=[2])
+            call IO_error(830, 'load case', l, 'only one of P or P_dot allowed in mechanical BC', emph=[2])
           load_cases(l)%stress%myType = step_mech%key(m)
           if (load_cases(l)%stress%myType == 'dot_P') then
             call IO_warning(10, 'dot_P', 'is deprecated in favor of', 'P_dot',emph=[1,3])
@@ -556,7 +556,7 @@ function parse_and_print_load_cases(load_steps, solver) result(load_cases)
 
       do i = 1,3
         if (load_cases(l)%electric_field%mask(i) .eqv. load_cases(l)%current_density%mask(i)) &
-          call IO_error(830_pI16, 'mask consistency for electrical violated in load case', l, &
+          call IO_error(830, 'mask consistency for electrical violated in load case', l, &
                         'for component', i, emph=[2,4])
       end do
     end if
@@ -567,7 +567,7 @@ function parse_and_print_load_cases(load_steps, solver) result(load_cases)
         select case (step_therm%key(m))
           case ('T','dot_T','T_dot')
             if (allocated(load_cases(l)%temperature%myType)) &
-              call IO_error(830_pI16, 'load case', l, 'only one of T or T_dot allowed in thermal BC', emph=[2])
+              call IO_error(830, 'load case', l, 'only one of T or T_dot allowed in thermal BC', emph=[2])
             load_cases(l)%temperature%myType = step_therm%key(m)
             if (load_cases(l)%temperature%myType == 'dot_T') then
               call IO_warning(10, 'dot_T', 'is deprecated in favor of', 'T_dot',emph=[1,3])
@@ -578,11 +578,12 @@ function parse_and_print_load_cases(load_steps, solver) result(load_cases)
             load_cases(l)%temperature%thermostat = step_therm%get_asStr(m)
             if (load_cases(l)%temperature%thermostat /= 'shift' .and. &
                 load_cases(l)%temperature%thermostat /= 'scale') &
-              call IO_error(830_pI16, 'load case', l, 'thermal BC thermostat must be shift or scale', emph=[2])
+              call IO_error(830, 'load case', l, 'thermal BC thermostat must be shift or scale', &
+                            IO_EOL, 'got', load_cases(l)%temperature%thermostat, emph=[2,6])
         end select
       end do readTherm
       if (allocated(load_cases(l)%temperature%myType) .and. .not. allocated(load_cases(l)%temperature%thermostat)) &
-        call IO_error(830_pI16, 'load case', l, 'thermal BC requires thermostat: shift or scale', emph=[2])
+        call IO_error(830, 'load case', l, 'thermal BC requires thermostat: shift or scale', emph=[2])
     end if
 
     step_discretization => load_step%get_dict('discretization')
@@ -615,7 +616,7 @@ function parse_and_print_load_cases(load_steps, solver) result(load_cases)
         end do; write(IO_STDOUT,'(/)',advance='no')
       end do
       if (any(load_cases(l)%stress%mask .eqv. load_cases(l)%deformation%mask)) &
-        call IO_error(830_pI16, 'mask consistency for mechanical violated in load case', l, emph=[2])
+        call IO_error(830, 'mask consistency for mechanical violated in load case', l, emph=[2])
 
       if (load_cases(l)%stress%myType == 'P')     print'(2x,a)', 'P / MPa:'
       if (load_cases(l)%stress%myType == 'P_dot') print'(2x,a)', 'P_dot / MPa/s:'
@@ -666,18 +667,18 @@ function parse_and_print_load_cases(load_steps, solver) result(load_cases)
       end if
 
       if (solver%get_asStr('mechanical') == 'spectral_Galerkin' .and. step_mech%contains('R')) &
-        call IO_error(830_pI16, 'load case', l, 'contains rotation', 'R', &
+        call IO_error(830, 'load case', l, 'contains rotation', 'R', &
                       'which is not supported when using the Galerkin solver', emph=[2,4])
       if (load_cases(l)%r <= 0.0_pREAL) &
-        call IO_error(830_pI16, 'non-positive ratio for geometric progression in load case', l, emph=[2])
+        call IO_error(830, 'non-positive ratio for geometric progression in load case', l, emph=[2])
       if (load_cases(l)%t <= 0.0_pREAL) &
-        call IO_error(830_pI16, 'negative time increment in load case', l, emph=[2])
+        call IO_error(830, 'negative time increment in load case', l, emph=[2])
       if (load_cases(l)%N < 1) &
-        call IO_error(830_pI16, 'non-positive number of increments in load case', l, emph=[2])
+        call IO_error(830, 'non-positive number of increments in load case', l, emph=[2])
       if (load_cases(l)%f_out < 1) &
-        call IO_error(830_pI16, 'non-positive result frequency in load case', l, emph=[2])
+        call IO_error(830, 'non-positive result frequency in load case', l, emph=[2])
       if (load_cases(l)%f_restart < 1) &
-        call IO_error(830_pI16, 'non-positive restart frequency in load case', l, emph=[2])
+        call IO_error(830, 'non-positive restart frequency in load case', l, emph=[2])
 
       if (dEq(load_cases(l)%r,1.0_pREAL,1.e-9_pREAL)) then
         print'(2x,a)', 'r: 1 (constant step width)'

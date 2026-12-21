@@ -300,7 +300,7 @@ module subroutine mechanical_init(phases, num_mech)
   if (num%stepIncreaseCryst <= 0.0_pREAL)  extmsg = trim(extmsg)//' r_increase'
   if (num%stepSizeLp <= 0.0_pREAL)         extmsg = trim(extmsg)//' r_linesearch_Lp'
   if (num%stepSizeLi <= 0.0_pREAL)         extmsg = trim(extmsg)//' r_linesearch_Li'
-  if (num%rtol_Lp <= 0.0_pREAL)            extmsg = trim(extmsg)//' epl_rel_Lp'
+  if (num%rtol_Lp <= 0.0_pREAL)            extmsg = trim(extmsg)//' eps_rel_Lp'
   if (num%atol_Lp <= 0.0_pREAL)            extmsg = trim(extmsg)//' eps_abs_Lp'
   if (num%rtol_Li <= 0.0_pREAL)            extmsg = trim(extmsg)//' eps_rel_Li'
   if (num%atol_Li <= 0.0_pREAL)            extmsg = trim(extmsg)//' eps_abs_Li'
@@ -310,7 +310,7 @@ module subroutine mechanical_init(phases, num_mech)
   if (num%nStress_Lp < 1)                  extmsg = trim(extmsg)//' N_iter_Lp_max'
   if (num%nStress_Li < 1)                  extmsg = trim(extmsg)//' N_iter_Li_max'
 
-  if (extmsg /= '') call IO_error(301,ext_msg=trim(extmsg))
+  if (extmsg /= '') call IO_error(301,trim(adjustl(extmsg)),emph=[1])
 
   select case(num_mech_plastic%get_asStr('integrator_state',defaultVal='FPI'))
 
@@ -330,7 +330,7 @@ module subroutine mechanical_init(phases, num_mech)
       integrateState => integrateStateRKCK45
 
     case default
-     call IO_error(301,ext_msg='integrator')
+      call IO_error(301,'integrator_state',num_mech_plastic%get_asStr('integrator_state'),emph=[1,2])
 
   end select
 

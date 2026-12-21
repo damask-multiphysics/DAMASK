@@ -13,6 +13,8 @@
 
 #include <ISO_Fortran_binding.h>
 
+#include <locale>
+#include <sstream>
 #include <string_view>
 
 extern "C" void F_IO_error(int error_id, CFI_cdesc_t* msg);
@@ -20,7 +22,14 @@ extern "C" void F_IO_error(int error_id, CFI_cdesc_t* msg);
 class IO {
 public:
   inline static void (*fn)(int error_id, CFI_cdesc_t* msg) = &F_IO_error;
-  static void error(int error_id, std::string_view msg) {
+
+  template <typename... Args>
+  static void error(int error_id, const Args&... args) {
+    std::ostringstream message;
+    message.imbue(std::locale::classic()); // use consistent locale formatting https://en.cppreference.com/cpp/locale/locale/classic
+    (message << ... << args);              // NOLINT(cppcoreguidelines-pro-bounds-array-to-pointer-decay)
+    const std::string_view msg = message.view();
+
     CFI_CDESC_T(0) msg_desc_storage;
     auto* msg_desc = reinterpret_cast<CFI_cdesc_t*>(&msg_desc_storage); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
     CFI_establish(msg_desc,

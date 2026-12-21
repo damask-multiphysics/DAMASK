@@ -126,7 +126,7 @@ module function calphaddisordered_init() result(myChemicalEnergy)
       ! sanity checks
       if (any(prm%Mobility < 0.0_pREAL)) extmsg = trim(extmsg)//' M'
       if (any(prm%c_0      < 0.0_pREAL)) extmsg = trim(extmsg)//' c_0'
-      if (extmsg /= '') call IO_error(211,ext_msg=trim(extmsg))
+      if (extmsg /= '') call IO_error(211,trim(adjustl(extmsg)),emph=[1])
 
       ! allocate fieldQuantities
       Nmembers = count(material_ID_phase == ph)

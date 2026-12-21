@@ -39,7 +39,7 @@ module function source_Joule_init(maxNsources) result(isMySource)
   do ph = 1, size(phases)                                                                           ! no state variables for this model (size zero)
     Nsources = count(isMySource(:,ph))
     if (Nsources == 0) cycle
-    if (Nsources > 1) call IO_error(600, ext_msg='Joule')                                           ! max once per phase
+    if (Nsources > 1) call IO_error(600,'Joule',emph=[1])                                            ! max once per phase
 
     Nmembers = count(material_ID_phase == ph)
     do so = 1, maxNsources

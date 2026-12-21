@@ -51,7 +51,7 @@ module subroutine elastic_init(phases)
     refs = config_listReferences(elastic,indent=3)
     if (len(refs) > 0) print'(/,1x,a)', refs
     if (elastic%get_asStr('type') /= 'Hooke') &
-      call IO_error(200,label1='elasticity',ext_msg=elastic%get_asStr('type'))
+      call IO_error(200,elastic%get_asStr('type'),IO_EOL,'at elasticity',emph=[1])
 
     associate(prm => param(ph))
 

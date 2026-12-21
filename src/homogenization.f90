@@ -584,7 +584,7 @@ subroutine parseHomogenization
             thermal_type(h) = THERMAL_ISOTEMPERATURE_ID
             thermal_active(h) = .true.
           case default
-            call IO_error(500,ext_msg=homogThermal%get_asStr('type'))
+            call IO_error(500,homogThermal%get_asStr('type'),emph=[1])
         end select
     end if
 
@@ -594,7 +594,7 @@ subroutine parseHomogenization
           case('pass')
             damage_active(h) = .true.
           case default
-            call IO_error(500,ext_msg=homogDamage%get_asStr('type'))
+            call IO_error(500,homogDamage%get_asStr('type'),emph=[1])
         end select
     end if
 
@@ -604,7 +604,7 @@ subroutine parseHomogenization
           case('pass')
             chemical_active(h) = .true.
           case default
-            call IO_error(500,ext_msg=homogChemical%get_asStr('type'))
+            call IO_error(500,homogChemical%get_asStr('type'),emph=[1])
         end select
     end if
 
@@ -614,7 +614,7 @@ subroutine parseHomogenization
         case('pass')
           electrical_active(h) = .true.
         case default
-          call IO_error(500,ext_msg='electrical homogenization: '//homogElectrical%get_asStr('type'))
+          call IO_error(500,'electrical homogenization:',homogElectrical%get_asStr('type'),emph=[2])
       end select
     end if
   end do

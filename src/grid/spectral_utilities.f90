@@ -193,7 +193,7 @@ subroutine spectral_utilities_init(active_Gamma, active_G, active_parabolic)
     case ('size')
       scaledGeomSize = geomSize
     case default
-      call IO_error(301,ext_msg=trim(num_grid_fft%get_asStr('divergence_correction')))
+      call IO_error(301,trim(num_grid_fft%get_asStr('divergence_correction')),emph=[1])
   end select
 
   select case (num_grid_fft%get_asStr('derivative',defaultVal='continuous'))
@@ -204,7 +204,7 @@ subroutine spectral_utilities_init(active_Gamma, active_G, active_parabolic)
     case ('FWBW_difference')
       spectral_derivative_ID = DERIVATIVE_FWBW_DIFF_ID
     case default
-      call IO_error(601_pI16,trim(num_grid_fft%get_asStr('derivative')), &
+      call IO_error(601,trim(num_grid_fft%get_asStr('derivative')), &
                     'is not a valid approach for calculation of derivatives',emph=[1])
   end select
 
@@ -219,7 +219,7 @@ subroutine spectral_utilities_init(active_Gamma, active_G, active_parabolic)
     case ('FFTW_EXHAUSTIVE')
       FFTW_planner_flag = FFTW_EXHAUSTIVE
     case default
-      call IO_error(601_pI16,trim(num_grid_fft%get_asStr('FFTW_plan_mode')), &
+      call IO_error(601,trim(num_grid_fft%get_asStr('FFTW_plan_mode')), &
                     'is not a valid planner flag for FFTW',emph=[1])
   end select
 

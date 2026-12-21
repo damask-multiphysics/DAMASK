@@ -182,7 +182,7 @@ subroutine CLI_init()
       flag = flag(:s-1)
     else
       if (i > command_argument_count()) &
-        call IO_error(610_pI16,'missing value for flag', flag, emph=[2])
+        call IO_error(610,'missing value for flag', flag, emph=[2])
       val = getArg(i)
       i = i + 1
     end if
@@ -203,19 +203,19 @@ subroutine CLI_init()
 #if defined(GRID)
       case ('-r', '--rs', '--restart')
         if (IO_strAsInt(val) < 0) then
-          call IO_error(610_pI16, 'invalid value', val, 'for flag', flag, emph=[2,4])
+          call IO_error(610, 'invalid value', val, 'for flag', flag, emph=[2,4])
         else
           CLI_restartInc = IO_strAsInt(val)
         end if
 #endif
       case default
-        call IO_error(610_pI16, 'invalid flag', flag, emph=[2])
+        call IO_error(610, 'invalid flag', flag, emph=[2])
     end select
   end do
 
-  if (.not. allocated(geomArg))     call IO_error(610_pI16, 'missing flag', '--geom', emph=[2])
-  if (.not. allocated(loadArg))     call IO_error(610_pI16, 'missing flag', '--load', emph=[2])
-  if (.not. allocated(materialArg)) call IO_error(610_pI16, 'missing flag', '--material', emph=[2])
+  if (.not. allocated(geomArg))     call IO_error(610, 'missing flag', '--geom', emph=[2])
+  if (.not. allocated(loadArg))     call IO_error(610, 'missing flag', '--load', emph=[2])
+  if (.not. allocated(materialArg)) call IO_error(610, 'missing flag', '--material', emph=[2])
 
   call setWorkingDirectory(trim(workingDirArg))
   CLI_geomFile = getPathRelCWD(geomArg)
@@ -227,7 +227,7 @@ subroutine CLI_init()
   if (.not. allocated(CLI_jobName)) then
     CLI_jobName = jobname(CLI_geomFile,CLI_loadFile,CLI_materialFile,CLI_numericsFile)
   elseif (scan(CLI_jobName,'/') > 0) then
-    call IO_error(610_pI16, 'path separator in jobname', CLI_jobName, emph=[2])
+    call IO_error(610, 'path separator in jobname', CLI_jobName, emph=[2])
   endif
 
   commandLine = getArg(-1)
@@ -297,7 +297,7 @@ subroutine setWorkingDirectory(workingDirectoryArg)
   end if absolutePath
 
   workingDirectory = trim(normpath(workingDirectory))
-  if (OS_setCWD(trim(workingDirectory))) call IO_error(640,ext_msg=workingDirectory)
+  if (OS_setCWD(trim(workingDirectory))) call IO_error(640,workingDirectory,emph=[1])
 
 end subroutine setWorkingDirectory
 
@@ -387,7 +387,7 @@ function getPathRelCWD(path)
   getPathRelCWD = trim(relpath(getPathRelCWD,OS_getCWD()))
 
   inquire(file=getPathRelCWD, exist=file_exists)
-  if (.not. file_exists) call IO_error(100_pI16, 'file does not exist',getPathRelCWD,emph=[2])
+  if (.not. file_exists) call IO_error(100, 'file does not exist',getPathRelCWD,emph=[2])
 
 end function getPathRelCWD
 

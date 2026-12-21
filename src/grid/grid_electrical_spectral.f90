@@ -104,7 +104,7 @@ subroutine grid_electrical_spectral_init(num_grid)
 
   print'(/,1x,a)', '<<<+-  grid_electrical_spectral init  -+>>>'
 
-  if (.not. homogenization_electrical_active()) call IO_error(501,ext_msg='electrical')
+  if (.not. homogenization_electrical_active()) call IO_error(501,'electrical',emph=[1])
 
   num_grid_electrical => num_grid%get_dict('electrical',defaultVal=emptyDict)
 
@@ -124,7 +124,7 @@ subroutine grid_electrical_spectral_init(num_grid)
   if (num%eps_abs_J <= 0.0_pREAL)               extmsg = trim(extmsg)//' eps_abs_J'
   if (num%eps_rel_J <= 0.0_pREAL)               extmsg = trim(extmsg)//' eps_rel_J'
 
-  if (extmsg /= '') call IO_error(301,ext_msg=trim(extmsg))
+  if (extmsg /= '') call IO_error(301,trim(adjustl(extmsg)),emph=[1])
 
   petsc_options = misc_prefixOptions( &
       '-snes_type anderson -snes_anderson_m 10 '// &

@@ -55,7 +55,7 @@ module function source_externalheat_init(maxNsources) result(isMySource)
   do ph = 1, size(phases)
     Nsources = count(isMySource(:,ph))
     if (Nsources == 0) cycle
-    if (Nsources > 1) call IO_error(600,ext_msg='externalheat')
+    if (Nsources > 1) call IO_error(600,'externalheat',emph=[1])
     Nmembers = count(material_ID_phase == ph)
     phase => phases%get_dict(ph)
     thermal => phase%get_dict('thermal')

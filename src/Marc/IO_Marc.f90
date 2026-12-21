@@ -64,7 +64,7 @@ function strValue(str,chunkPos,myChunk)
 
   validChunk: if (myChunk > chunkPos(1) .or. myChunk < 1) then
     strValue = ''
-    call IO_error(110,'strValue: "'//trim(str)//'"',label1='chunk',ID1=myChunk)
+    call IO_error(110,'strValue:',trim(str),IO_EOL,'at chunk',myChunk,emph=[2])
   else validChunk
     strValue = str(chunkPos(myChunk*2):chunkPos(myChunk*2+1))
   end if validChunk

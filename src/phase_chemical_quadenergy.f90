@@ -89,8 +89,8 @@ module function quadenergy_init() result(myChemicalEnergy)
       if (any(prm%Mobility < 0.0_pREAL)) extmsg = trim(extmsg)//' M'
       if (any(prm%c_0      < 0.0_pREAL)) extmsg = trim(extmsg)//' c_0'
       if (any(prm%c_eq     < 0.0_pREAL)) extmsg = trim(extmsg)//' c_eq'
-      if (any(prm%coeff_quadratic == 0.0_pREAL)) extmsg = trim(extmsg)//'G,c^2'
-      if (extmsg /= '') call IO_error(211,ext_msg=trim(extmsg))
+      if (any(prm%coeff_quadratic == 0.0_pREAL)) extmsg = trim(extmsg)//' G,c^2'
+      if (extmsg /= '') call IO_error(211,trim(adjustl(extmsg)),emph=[1])
 
       ! allocate fieldQuantities
       Nmembers = count(material_ID_phase == ph)

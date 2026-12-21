@@ -131,7 +131,7 @@ module subroutine chemical_init(phases)
       print'(/,1x,a,i0,a)', 'phase ',ph,': '//phases%key(ph)
 
       if (.not. chemical%contains('type')) &
-        call IO_error(143_pI16,'type','not specified for phase',ph,emph=[1,3])
+        call IO_error(143,'type','not specified for phase',ph,emph=[1,3])
 
       param(ph)%V_m = chemical%get_asReal('V_m',defaultVal=1.0_pREAL)
 #if defined (__GFORTRAN__)

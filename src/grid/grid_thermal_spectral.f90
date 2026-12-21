@@ -101,7 +101,7 @@ subroutine grid_thermal_spectral_init(num_grid_thermal)
   print'(/,1x,a)', 'P. Shanthraj et al., Handbook of Mechanics of Materials, 2019'
   print'(  1x,a)', 'https://doi.org/10.1007/978-981-10-6884-3_80'
 
-  if (.not. homogenization_thermal_active()) call IO_error(501,ext_msg='thermal')
+  if (.not. homogenization_thermal_active()) call IO_error(501,'thermal',emph=[1])
 
 !-------------------------------------------------------------------------------------------------
 ! read numerical parameters and do sanity checks
@@ -114,7 +114,7 @@ subroutine grid_thermal_spectral_init(num_grid_thermal)
   if (num%eps_thermal_rtol <= 0.0_pREAL)        extmsg = trim(extmsg)//' eps_rel_T'
   if (num%itmax < 1)                            extmsg = trim(extmsg)//' N_iter_max'
 
-  if (extmsg /= '') call IO_error(301,ext_msg=trim(extmsg))
+  if (extmsg /= '') call IO_error(301,trim(adjustl(extmsg)),emph=[1])
 !--------------------------------------------------------------------------------------------------
 ! set default and user defined options for PETSc
   petsc_options = misc_prefixOptions('-snes_type newtonls -snes_mf -snes_ksp_ew -ksp_type fgmres '// &
