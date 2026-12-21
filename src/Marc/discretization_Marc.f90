@@ -79,7 +79,7 @@ subroutine discretization_Marc_init
   num_solver => config_numerics%get_dict('solver',defaultVal=emptyDict)
   num_commercialFEM => num_solver%get_dict('Marc',defaultVal=emptyDict)
   mesh_unitlength = num_commercialFEM%get_asReal('unit_length',defaultVal=1.0_pREAL)                 ! set physical extent of a length unit in mesh
-  if (mesh_unitlength <= 0.0_pREAL) call IO_error(301,'unit_length')
+  if (mesh_unitlength <= 0.0_pREAL) call IO_error(301,'unit_length',emph=[1])
 
   call inputRead(elem,node0_elem,connectivity_elem,materialAt)
   nElems = size(connectivity_elem,2)
@@ -655,7 +655,7 @@ subroutine inputRead_elemType(elem, &
           if (readStatus /= 0) exit
           field = strValue(fileContent(l+1+i+j),chunkPos,2)
           t_ = mapElemtype(field)
-          if (t /= t_) call IO_error(191,field,label1='type',ID1=t)
+          if (t /= t_) call IO_error(191,field,IO_EOL,'at type',t,emph=[1])
         end if
         remainingChunks = elem%nNodes - (chunkPos(1) - 2)
         do while(remainingChunks > 0)
@@ -712,7 +712,7 @@ subroutine inputRead_elemType(elem, &
       case ( '21')
         mapElemtype = 13           ! Three-dimensional Arbitrarily Distorted quadratic hexahedral
       case default
-        call IO_error(190,what)
+        call IO_error(190,what,emph=[1])
    end select
 
   end function mapElemtype

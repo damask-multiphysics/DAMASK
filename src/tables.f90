@@ -53,12 +53,12 @@ function table_from_values(x,y) result(t)
   type(tTable) :: t
 
 
-  if (size(x) < 1)         call IO_error(603,ext_msg='missing tabulated x data')
-  if (size(y) < 1)         call IO_error(603,ext_msg='missing tabulated y data')
-  if (size(x) /= size(y))  call IO_error(603,ext_msg='shape mismatch in tabulated data')
+  if (size(x) < 1)         call IO_error(603,'missing tabulated x data')
+  if (size(y) < 1)         call IO_error(603,'missing tabulated y data')
+  if (size(x) /= size(y))  call IO_error(603,'shape mismatch in tabulated data')
   if (size(x) /= 1) then
     if (any(x(2:size(x))-x(1:size(x)-1) <= 0.0_pREAL)) &
-                           call IO_error(603,ext_msg='ordinate data does not increase monotonically')
+                           call IO_error(603,'ordinate data does not increase monotonically')
   end if
 
   t%x = x

@@ -155,7 +155,7 @@ subroutine discretization_mesh_init()
   print'(/,1x,a)',   '<<<+-  discretization_mesh init  -+>>>'; flush(IO_STDOUT)
 
 #if PETSC_VERSION_MINOR<23
-  if (worldsize > 1) call IO_error(800_pI16, 'parallel simulations require PETSc >= 3.23')          ! not supported
+  if (worldsize > 1) call IO_error(800, 'parallel simulations require PETSc >= 3.23')          ! not supported
 #endif
 !--------------------------------------------------------------------------------------------------
 ! set up DMPlex
@@ -187,18 +187,18 @@ subroutine discretization_mesh_init()
                   0_MPI_INTEGER_KIND,MPI_COMM_WORLD,err_MPI)
   call parallelization_chkerr(err_MPI)
   if (worldrank == 0 .and. m == 0) &                                                                ! empty 'Cell Sets'
-    call IO_error(800_pI16,'missing definition of', &
+    call IO_error(800,'missing definition of', &
                            trim(merge('surface','volume ',dimPlex == 2_pPETSCINT)), &
                            'group(s) for assigning material IDs')
 
   call DMGetStratumSize(geom,'depth',dimPlex,mesh_nElems,err_PETSc)
   CHKERRQ(err_PETSc)
   if (mesh_nElems == 0_pPETSCINT) &                                                                 ! no cells in this rank
-      call IO_error(894_pI16,'cannot distribute MPI processes')
+      call IO_error(894,'cannot distribute MPI processes')
   call DMPlexGetHeightStratum(geom,0_pPETSCINT,PETSC_NULL_INTEGER,cell_end,err_PETSc)
   CHKERRQ(err_PETSc)
   if (cell_end /= mesh_nElems) &                                                                    ! non-contiguous cell numbering/partitioning
-      call IO_error(800_pI16,'non-contiguous cell numbering not supported')
+      call IO_error(800,'non-contiguous cell numbering not supported')
 
 #if PETSC_VERSION_MINOR>=24
   call DMGetLabelIdIS(geom,'celltype',cell_types_IS,err_PETSc)
@@ -207,13 +207,13 @@ subroutine discretization_mesh_init()
     call ISGetIndices(cell_types_IS,cell_types,err_PETSc)
     if (any(cell_types == DM_POLYTOPE_SEG_PRISM_TENSOR%v .or. &
             cell_types >  DM_POLYTOPE_HEXAHEDRON%v)) then
-      call IO_error(800_pI16,'mesh contains elements other than tri/quad/tet/hex')
+      call IO_error(800,'mesh contains elements other than tri/quad/tet/hex')
     else if (count(cell_types == DM_POLYTOPE_TRIANGLE%v .and. &
                    cell_types == DM_POLYTOPE_QUADRILATERAL%v,dim = 1) > 1) then
-      call IO_error(800_pI16,'mixed element types (triangle and quadrilateral)')
+      call IO_error(800,'mixed element types (triangle and quadrilateral)')
     else if (count(cell_types == DM_POLYTOPE_TETRAHEDRON%v .and. &
                    cell_types == DM_POLYTOPE_HEXAHEDRON%v,dim = 1) > 1) then
-      call IO_error(800_pI16,'mixed element types (tetrahedron and hexahedron)')
+      call IO_error(800,'mixed element types (tetrahedron and hexahedron)')
     end if
   end if
   call ISDestroy(cell_types_IS,err_PETSc)
@@ -225,7 +225,7 @@ subroutine discretization_mesh_init()
   CHKERRQ(err_PETSc)
 #if PETSC_VERSION_MINOR<24
   if (.not. is_simplex) &
-    call IO_error(800_pI16, 'mesh is not a simplex')
+    call IO_error(800, 'mesh is not a simplex')
 #endif
 
 !--------------------------------------------------------------------------------------------------
@@ -276,7 +276,7 @@ subroutine discretization_mesh_init()
                   0_MPI_INTEGER_KIND,MPI_COMM_WORLD,err_MPI)
   call parallelization_chkerr(err_MPI)
   if (worldrank == 0 .and. m == 0) &
-    call IO_error(800_pI16,'no groups available for assigning boundary condition')
+    call IO_error(800,'no groups available for assigning boundary condition')
 
 !--------------------------------------------------------------------------------------------------
 ! read mesh labels
@@ -298,7 +298,7 @@ subroutine discretization_mesh_init()
       call DMGetLabel(geom,BC_label,label,err_PETSc)
       CHKERRQ(err_PETSc)
       if (PetscObjectIsNull(label)) &
-        call IO_error(800_pI16, 'cannot retrieve label', trim(BC_label), emph = [2])
+        call IO_error(800, 'cannot retrieve label', trim(BC_label), emph = [2])
       if (to_complete) then
         call DMPlexLabelComplete(geom,label,err_PETSc)
         CHKERRQ(err_PETSc)

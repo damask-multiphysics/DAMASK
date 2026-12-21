@@ -136,7 +136,7 @@ module subroutine thermal_init(phases)
 
       ! sanity checks
       if (    phase_rho(ph) <= 0.0_pREAL )  extmsg = trim(extmsg)//' rho'
-      if (extmsg /= '') call IO_error(211,ext_msg=trim(extmsg))
+      if (extmsg /= '') call IO_error(211,trim(adjustl(extmsg)),emph=[1])
 
 #if defined(__GFORTRAN__)
       param(ph)%output = output_as1dStr(thermal)

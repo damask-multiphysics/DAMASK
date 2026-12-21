@@ -75,10 +75,10 @@ function base64_to_bytes(base64_str,s,e) result(bytes)
   integer(C_SIGNED_CHAR), dimension(:), allocatable :: bytes
 
 
-  if (.not. validBase64(base64_str)) call IO_error(114,ext_msg='invalid character')
+  if (.not. validBase64(base64_str)) call IO_error(114,'invalid character')
 
   if (present(s)) then
-    if (s<1_pI64) call IO_error(114, ext_msg='s out of range')
+    if (s<1_pI64) call IO_error(114, 's out of range')
     s_str = ((s-1_pI64)/3_pI64)*4_pI64 + 1_pI64
     s_bytes = mod(s-1_pI64,3_pI64) + 1_pI64
   else
@@ -87,7 +87,7 @@ function base64_to_bytes(base64_str,s,e) result(bytes)
   end if
 
   if (present(e)) then
-    if (e>base64_nByte(len(base64_str,kind=pI64))) call IO_error(114, ext_msg='e out of range')
+    if (e>base64_nByte(len(base64_str,kind=pI64))) call IO_error(114, 'e out of range')
     e_str = ((e-1_pI64)/3_pI64)*4_pI64 + 4_pI64
     e_bytes = e - base64_nByte(s_str)
   else

@@ -61,7 +61,7 @@ module subroutine electrical_init(phases)
             if (any(phase_lattice(ph) == ['hP','tI'])) &
               prm%sigma_33 = polynomial(electrical_dict,'sigma_33','T')
           case default
-            call IO_error(200, ext_msg='electrical: '//electrical_type)
+            call IO_error(200,'electrical:',electrical_type,emph=[2])
         end select
         prm%output = electrical_dict%get_as1dStr('output', defaultVal=emptyStrArray)
       end associate

@@ -94,7 +94,7 @@ subroutine grid_damage_spectral_init(num_grid_damage)
   print'(/,1x,a)', 'P. Shanthraj et al., Handbook of Mechanics of Materials, 2019'
   print'(  1x,a)', 'https://doi.org/10.1007/978-981-10-6884-3_80'
 
-  if (.not. homogenization_damage_active()) call IO_error(501,ext_msg='damage')
+  if (.not. homogenization_damage_active()) call IO_error(501,'damage',emph=[1])
 
 !-------------------------------------------------------------------------------------------------
 ! read numerical parameters and do sanity checks
@@ -109,7 +109,7 @@ subroutine grid_damage_spectral_init(num_grid_damage)
   if (num%phi_min <= 0.0_pREAL)         extmsg = trim(extmsg)//' phi_min'
   if (num%itmax < 1)                    extmsg = trim(extmsg)//' N_iter_max'
 
-  if (extmsg /= '') call IO_error(301,ext_msg=trim(extmsg))
+  if (extmsg /= '') call IO_error(301,trim(adjustl(extmsg)),emph=[1])
 
 !--------------------------------------------------------------------------------------------------
 ! set default and user defined options for PETSc

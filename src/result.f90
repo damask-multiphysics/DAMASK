@@ -406,7 +406,7 @@ subroutine result_removeLink(link)
 
 
   call H5Ldelete_f(resultFile,link, hdferr)
-  if (hdferr < 0) call IO_error(1,ext_msg = 'result_removeLink: H5Ldelete_soft_f ('//trim(link)//')')
+  if (hdferr < 0) call IO_error(100,'Failed to delete HDF5 link',trim(link),emph=[2])
 
 end subroutine result_removeLink
 

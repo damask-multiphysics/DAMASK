@@ -454,7 +454,7 @@ function crystal_characteristicShear_Twin(Ntwin,lattice,CoverA) result(character
     ! https://doi.org/10.1016/0079-6425(94)00007-7, Table 3 with reversed signs for modes that shear in tension and compression
     case('hP')
       if (cOverA < 1.0_pREAL .or. cOverA > 3.0_pREAL) &
-        call IO_error(130_pI16,'c/a for hP lattice not in range [1,3]', cOverA, emph=[2])
+        call IO_error(130,'c/a for hP lattice not in range [1,3]', cOverA, emph=[2])
 
       myFamilies: do f = 1,size(Ntwin,1)
         s = sum(Ntwin(:f-1)) + 1
@@ -472,7 +472,7 @@ function crystal_characteristicShear_Twin(Ntwin,lattice,CoverA) result(character
       end do myFamilies
 
     case default
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
 
   end select
 
@@ -506,7 +506,7 @@ function crystal_C66_twin(Ntwin,C_tilde,lattice,CoverA)
       coordinateSystem = buildCoordinateSystem(Ntwin,HP_NTWINSYSTEM,HP_SYSTEMTWIN,&
                                                lattice,cOverA)
     case default
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
   do i = 1, sum(Ntwin)
@@ -540,14 +540,14 @@ function crystal_C66_trans(Ntrans,C_parent_tilde,lattice_target, cOverA_trans,a_
  ! elasticity matrix of the target phase in cube orientation
   if (lattice_target  == 'cI' .and. present(a_cF) .and. present(a_cI)) then
     if (a_cI <= 0.0_pREAL .or. a_cF <= 0.0_pREAL) &
-      call IO_error(130_pI16,'negative lattice parameter a', min(a_cI,a_cF), emph=[2])
+      call IO_error(130,'negative lattice parameter a', min(a_cI,a_cF), emph=[2])
     C_target_tilde = C_parent_tilde
   elseif (lattice_target == 'hP' .and. present(cOverA_trans)) then
     ! https://doi.org/10.1063/1.1663858 eq. (16), eq. (18), eq. (19)
     ! https://doi.org/10.1016/j.actamat.2016.07.032 eq. (47), eq. (48)
     ! adjusted to use Mandel notation for C_parent_tilde (factor 2 for C_44)
     if (cOverA_trans < 1.0_pREAL .or. cOverA_trans > 3.0_pREAL) &
-      call IO_error(130_pI16,'c/a for hP target lattice not in range [1,3]', cOverA_trans, emph=[2])
+      call IO_error(130,'c/a for hP target lattice not in range [1,3]', cOverA_trans, emph=[2])
     C_bar_11 = (C_parent_tilde(1,1) + C_parent_tilde(1,2) + C_parent_tilde(4,4))/2.0_pREAL
     C_bar_12 = (C_parent_tilde(1,1) + 5.0_pREAL*C_parent_tilde(1,2) - C_parent_tilde(4,4))/6.0_pREAL
     C_bar_33 = (C_parent_tilde(1,1) + 2.0_pREAL*C_parent_tilde(1,2) + 2.0_pREAL*C_parent_tilde(4,4))/3.0_pREAL
@@ -562,14 +562,14 @@ function crystal_C66_trans(Ntrans,C_parent_tilde,lattice_target, cOverA_trans,a_
                                                C_44 = C_bar_44 - Delta_14**2/(0.5_pREAL*(C_bar_11 - C_bar_12)), &
                                                lattice='hP')
   elseif (all(lattice_target /= ['cI','hP'])) then
-    call IO_error(130_pI16, 'invalid target lattice', lattice_target, emph=[2])
+    call IO_error(130, 'invalid target lattice', lattice_target, emph=[2])
   else
-    call IO_error(130_pI16, 'lattice parameters for target lattice not given', lattice_target, emph=[2])
+    call IO_error(130, 'lattice parameters for target lattice not given', lattice_target, emph=[2])
   end if
 
   do i = 1,6
     if (abs(C_target_tilde(i,i))<tol_math_check) &
-      call IO_error(130_pI16, 'zero entry in elasticity matrix at', i, i, emph=[2,3])
+      call IO_error(130, 'zero entry in elasticity matrix at', i, i, emph=[2,3])
   end do
 
   call buildTransformationSystem(Q,S,Ntrans,cOverA_trans,a_cF,a_cI)
@@ -894,7 +894,7 @@ function crystal_interaction_SlipBySlip(Nslip,interactionValues,lattice) result(
       interactionTypes = TI_INTERACTIONSLIPSLIP
       NslipMax         = TI_NSLIPSYSTEM
     case default
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
   interactionMatrix = buildInteraction(Nslip,Nslip,NslipMax,NslipMax,interactionValues,interactionTypes)
@@ -994,7 +994,7 @@ function crystal_interaction_TwinByTwin(Ntwin,interactionValues,lattice) result(
       interactionTypes = HP_INTERACTIONTWINTWIN
       NtwinMax         = HP_NTWINSYSTEM
     case default
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
   interactionMatrix = buildInteraction(Ntwin,Ntwin,NtwinMax,NtwinMax,interactionValues,interactionTypes)
@@ -1037,7 +1037,7 @@ function crystal_interaction_TransByTrans(Ntrans,interactionValues,lattice) resu
     interactionTypes = CF_INTERACTIONTRANSTRANS
     NtransMax        = CF_NTRANSSYSTEM
   else
-    call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+    call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end if
 
   interactionMatrix = buildInteraction(Ntrans,Ntrans,NtransMax,NtransMax,interactionValues,interactionTypes)
@@ -1198,7 +1198,7 @@ function crystal_interaction_SlipByTwin(Nslip,Ntwin,interactionValues,lattice) r
       NslipMax         = HP_NSLIPSYSTEM
       NtwinMax         = HP_NTWINSYSTEM
     case default
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
   interactionMatrix = buildInteraction(Nslip,Ntwin,NslipMax,NtwinMax,interactionValues,interactionTypes)
@@ -1252,7 +1252,7 @@ function crystal_interaction_SlipByTrans(Nslip,Ntrans,interactionValues,lattice)
       NslipMax         = CF_NSLIPSYSTEM
       NtransMax        = CF_NTRANSSYSTEM
     case default
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
   interactionMatrix = buildInteraction(Nslip,Ntrans,NslipMax,NtransMax,interactionValues,interactionTypes)
@@ -1328,7 +1328,7 @@ function crystal_interaction_TwinBySlip(Ntwin,Nslip,interactionValues,lattice) r
       NtwinMax         = HP_NTWINSYSTEM
       NslipMax         = HP_NSLIPSYSTEM
     case default
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
   interactionMatrix = buildInteraction(Ntwin,Nslip,NtwinMax,NslipMax,interactionValues,interactionTypes)
@@ -1379,29 +1379,24 @@ function crystal_SchmidMatrix_slip(Nslip,lattice,cOverA,nonSchmidCoefficients,se
       slipSystems = TI_SYSTEMSLIP
     case default
       allocate(NslipMax(0))
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
   if (present(nonSchmidCoefficients)) then
     select case(lattice)
       case('cI')
         if (size(nonSchmidCoefficients,dim=2) > 6) &
-          call IO_error(130_pI16, 'more than 6 non-Schmid coefficients for lattice', 'cI', emph=[2])
+          call IO_error(130, 'more than 6 non-Schmid coefficients for lattice', 'cI', emph=[2])
       case('hP')
         if (size(nonSchmidCoefficients,dim=2) > 1) &
-          call IO_error(130_pI16, 'more than 1 non-Schmid coefficient for lattice', 'hP', emph=[2])
+          call IO_error(130, 'more than 1 non-Schmid coefficient for lattice', 'hP', emph=[2])
       case default
         if (size(nonSchmidCoefficients,dim=2) > 0) &
-          call IO_error(130_pI16, 'non-Schmid coefficient not implemented for lattice', lattice, emph=[2])
+          call IO_error(130, 'non-Schmid coefficient not implemented for lattice', lattice, emph=[2])
     end select
   endif
 
-  if (any(NslipMax(1:size(Nslip)) - Nslip < 0)) &
-    call IO_error(145,'Nslip for '//trim(lattice), &
-                  'family',findloc(NslipMax(1:size(Nslip)) - Nslip < 0,.true.,dim=1))
-  if (any(Nslip < 0)) &
-    call IO_error(144,'Nslip for '//trim(lattice), &
-                  'family',findloc(Nslip < 0,.true.,dim=1))
+  call validateSlipSystemConfig(Nslip,NslipMax,'N_sl',lattice)
 
   family = math_expand([(i, i=1,size(Nslip))],Nslip)
   coordinateSystem = buildCoordinateSystem(Nslip,NslipMax,slipSystems,lattice,cOverA)
@@ -1485,13 +1480,10 @@ function crystal_SchmidMatrix_twin(Ntwin,lattice,cOverA) result(SchmidMatrix)
       twinSystems = HP_SYSTEMTWIN
     case default
       allocate(NtwinMax(0))
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
-  if (any(NtwinMax(1:size(Ntwin)) - Ntwin < 0)) &
-    call IO_error(145,ext_msg='Ntwin '//trim(lattice))
-  if (any(Ntwin < 0)) &
-    call IO_error(144,ext_msg='Ntwin '//trim(lattice))
+  call validateSlipSystemConfig(Ntwin,NtwinMax,'N_tw',lattice)
 
   coordinateSystem = buildCoordinateSystem(Ntwin,NtwinMax,twinSystems,lattice,cOverA)
   twinSense = sign(1.0_pREAL,crystal_characteristicShear_Twin(Ntwin,lattice,cOverA))
@@ -1522,16 +1514,16 @@ function crystal_SchmidMatrix_trans(Ntrans,lattice_target,cOverA,a_cF,a_cI) resu
 
   if (lattice_target == 'cI' .and. present(a_cF) .and. present(a_cI)) then
     if (a_cI <= 0.0_pREAL .or. a_cF <= 0.0_pREAL) &
-      call IO_error(130_pI16,'negative lattice parameter a', min(a_cI,a_cF), emph=[2])
+      call IO_error(130,'negative lattice parameter a', min(a_cI,a_cF), emph=[2])
     call buildTransformationSystem(devNull,SchmidMatrix,Ntrans,a_cF=a_cF,a_cI=a_cI)
   elseif (lattice_target == 'hP' .and. present(cOverA)) then
     if (cOverA < 1.0_pREAL .or. cOverA > 3.0_pREAL) &
-      call IO_error(130_pI16,'c/a for hP target lattice not in range [1,3]', cOverA, emph=[2])
+      call IO_error(130,'c/a for hP target lattice not in range [1,3]', cOverA, emph=[2])
     call buildTransformationSystem(devNull,SchmidMatrix,Ntrans,cOverA=cOverA)
   elseif (all(lattice_target /= ['cI','hP'])) then
-    call IO_error(130_pI16,'invalid target lattice',lattice_target,emph=[2])
+    call IO_error(130,'invalid target lattice',lattice_target,emph=[2])
   else
-    call IO_error(130_pI16,'lattice parameters for target lattice not given', lattice_target, emph=[2])
+    call IO_error(130,'lattice parameters for target lattice not given', lattice_target, emph=[2])
   end if
 
 end function crystal_SchmidMatrix_trans
@@ -1562,13 +1554,10 @@ function crystal_SchmidMatrix_cleavage(Ncleavage,lattice,cOverA) result(SchmidMa
       cleavageSystems = CI_SYSTEMCLEAVAGE
     case default
       allocate(NcleavageMax(0))
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
-  if (any(NcleavageMax(1:size(Ncleavage)) - Ncleavage < 0)) &
-    call IO_error(145,ext_msg='Ncleavage '//trim(lattice))
-  if (any(Ncleavage < 0)) &
-    call IO_error(144,ext_msg='Ncleavage '//trim(lattice))
+  call validateSlipSystemConfig(Ncleavage,NcleavageMax,'N_cl',lattice)
 
   coordinateSystem = buildCoordinateSystem(Ncleavage,NcleavageMax,cleavageSystems,lattice,cOverA)
 
@@ -1663,13 +1652,10 @@ function crystal_labels_slip(Nslip,lattice) result(labels)
       NslipMax    = TI_NSLIPSYSTEM
       slipSystems = TI_SYSTEMSLIP
     case default
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
-  if (any(NslipMax(1:size(Nslip)) - Nslip < 0)) &
-    call IO_error(145,ext_msg='Nslip '//trim(lattice))
-  if (any(Nslip < 0)) &
-    call IO_error(144,ext_msg='Nslip '//trim(lattice))
+  call validateSlipSystemConfig(Nslip,NslipMax,'N_sl',lattice)
 
   labels = getLabels(Nslip,NslipMax,slipSystems)
 
@@ -1784,13 +1770,10 @@ function crystal_labels_twin(Ntwin,lattice) result(labels)
       NtwinMax    = HP_NTWINSYSTEM
       twinSystems = HP_SYSTEMTWIN
     case default
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
-  if (any(NtwinMax(1:size(Ntwin)) - Ntwin < 0)) &
-    call IO_error(145,ext_msg='Ntwin '//trim(lattice))
-  if (any(Ntwin < 0)) &
-    call IO_error(144,ext_msg='Ntwin '//trim(lattice))
+  call validateSlipSystemConfig(Ntwin,NtwinMax,'N_tw',lattice)
 
   labels = getLabels(Ntwin,NtwinMax,twinSystems)
 
@@ -1874,17 +1857,46 @@ function coordinateSystem_slip(Nslip,lattice,cOverA) result(coordinateSystem)
       slipSystems = TI_SYSTEMSLIP
     case default
       allocate(NslipMax(0))
-      call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+      call IO_error(130, 'invalid lattice', lattice, emph=[2])
   end select
 
-  if (any(NslipMax(1:size(Nslip)) - Nslip < 0)) &
-    call IO_error(145,ext_msg='Nslip '//trim(lattice))
-  if (any(Nslip < 0)) &
-    call IO_error(144,ext_msg='Nslip '//trim(lattice))
+  call validateSlipSystemConfig(Nslip,NslipMax,'N_sl',lattice)
 
   coordinateSystem = buildCoordinateSystem(Nslip,NslipMax,slipSystems,lattice,cOverA)
 
 end function coordinateSystem_slip
+
+
+!--------------------------------------------------------------------------------------------------
+!> @brief Check the requested number of systems against the limits for each lattice family.
+!--------------------------------------------------------------------------------------------------
+subroutine validateSlipSystemConfig(requested,maximum,key,lattice)
+
+  integer, dimension(:), intent(in) :: requested, maximum
+  character(len=*),      intent(in) :: key, lattice
+  character(len=:), allocatable :: reason
+  character(len=pSTRLEN) :: message
+  integer :: invalid
+
+
+  if (size(requested) > size(maximum)) &
+    call IO_error(130,key,'for lattice',lattice,'specifies',size(requested),'families',IO_EOL, &
+                  'maximum is',size(maximum),emph=[1,3,5,9])
+
+  invalid = findloc(requested > maximum(:size(requested)),.true.,dim=1)
+  if (invalid == 0) then
+    invalid = findloc(requested < 0,.true.,dim=1)
+    if (invalid == 0) return
+    reason = 'negative system count'
+  else
+    reason = 'too many systems requested'
+  end if
+
+  write(message,'(a,". Expected [0, ",i0,"], got")') reason,maximum(invalid)
+  call IO_error(130,key,'for lattice',lattice,'family',invalid,IO_EOL, &
+                trim(message),requested(invalid),emph=[1,3,5,8])
+
+end subroutine validateSlipSystemConfig
 
 
 !--------------------------------------------------------------------------------------------------
@@ -1920,7 +1932,7 @@ function buildInteraction(reacting_used,acting_used,reacting_max,acting_max,valu
           k =   acting_family_index +   acting_system
           l = reacting_family_index + reacting_system
 
-          if (matrix(i,j) > size(values)) call IO_error(138,ext_msg='buildInteraction')
+          if (matrix(i,j) > size(values)) call IO_error(138,'buildInteraction')
 
           buildInteraction(l,k) = values(matrix(i,j))
 
@@ -1957,9 +1969,9 @@ function buildCoordinateSystem(active,potential,system,lattice,cOverA) result(co
     s                                                                                               !< index of my system in current family
 
   if (lattice == 'tI' .and. cOverA > 2.0_pREAL) &
-    call IO_error(130_pI16,'c/a for tI lattice larger than 2:', cOverA)
+    call IO_error(130,'c/a for tI lattice larger than 2:', cOverA, emph=[2])
   if (lattice == 'hP' .and. (cOverA < 1.0_pREAL .or. cOverA > 3.0_pREAL)) &
-    call IO_error(130_pI16,'c/a for hP lattice not in range [1,3]', cOverA)
+    call IO_error(130,'c/a for hP lattice not in range [1,3]', cOverA, emph=[2])
 
   a = 0
   activeFamilies: do f = 1,size(active,1)
@@ -1986,7 +1998,7 @@ function buildCoordinateSystem(active,potential,system,lattice,cOverA) result(co
                         system(8,p)/cOverA ]                                                        ! plane (hkil)->(h (h+2k)/sqrt(3) l/(p/a))
 
         case default
-          call IO_error(130_pI16, 'invalid lattice', lattice, emph=[2])
+          call IO_error(130, 'invalid lattice', lattice, emph=[2])
 
       end select
 

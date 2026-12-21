@@ -115,7 +115,7 @@ module subroutine damage_init()
       ! sanity checks
       if (param(ph)%mu  < 0.0_pREAL)  extmsg = trim(extmsg)//' mu'
       if (param(ph)%l_c < 0.0_pREAL)  extmsg = trim(extmsg)//' l_c'
-      if (extmsg /= '') call IO_error(211,ext_msg=trim(extmsg))
+      if (extmsg /= '') call IO_error(211,trim(adjustl(extmsg)),emph=[1])
 
     end if
 
@@ -132,7 +132,7 @@ module subroutine damage_init()
       phase => phases%get_dict(ph)
       damage => phase%get_dict('damage')
       if (any(damage%keys() == 'type') .and. damage_type(ph) == UNDEFINED) &
-        call IO_error(200,label1='damage',ext_msg=damage%get_asStr('type'))
+        call IO_error(200,damage%get_asStr('type'),IO_EOL,'at damage',emph=[1])
     end do
   end if
 

@@ -23,7 +23,6 @@ module prec
 
   ! https://stevelionel.com/drfortran/2017/03/27/doctor-fortran-in-it-takes-all-kinds
   integer, parameter :: pREAL = IEEE_selected_real_kind(15,307)                                     !< number with 15 significant digits, up to 1e+-307 (typically 64 bit)
-  integer, parameter :: pI16  = selected_int_kind(4)                                                !< number with at least up to +-1e4 (typically 16 bit)
   integer, parameter :: pI32  = selected_int_kind(9)                                                !< number with at least up to +-1e9 (typically 32 bit)
   integer, parameter :: pI64  = selected_int_kind(18)                                               !< number with at least up to +-1e18 (typically 64 bit)
 #ifdef PETSC

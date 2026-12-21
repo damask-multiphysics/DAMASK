@@ -181,7 +181,7 @@ CLI::CLI(std::span<const char*> args, const int* worldrank) {
 
   if (vm.count("restart")) {
     if (arg_rs < 0) {
-      IO::error(CLI_ERROR, std::string("invalid value for --restart: ") + std::to_string(arg_rs));
+      IO::error(CLI_ERROR, "invalid value for --restart: ", arg_rs);
     }
     restart_inc = arg_rs;
   }

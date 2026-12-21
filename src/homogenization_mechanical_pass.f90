@@ -30,7 +30,7 @@ module subroutine pass_init()
     print'(/,1x,a,1x,i0,a)', 'homogenization',ho,': '//material_name_homogenization(ho)
 
     if (homogenization_Nconstituents(ho) /= 1) &
-      call IO_error(211,ext_msg='(pass) with N_constituents !=1')
+      call IO_error(211,'(pass) with','N_constituents','!=1',emph=[2])
 
     Nmembers = count(material_ID_homogenization == ho)
     homogState(ho)%sizeState = 0

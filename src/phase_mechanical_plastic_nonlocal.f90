@@ -394,7 +394,7 @@ module function plastic_nonlocal_init() result(myPlasticity)
     call storeGeometry(ph)
 
     if (plasticState(ph)%nonlocal .and. .not. allocated(IPneighborhood)) &
-      call IO_error(212,ext_msg='IPneighborhood does not exist')
+      call IO_error(212,'IPneighborhood does not exist')
 
     st0%rho => plasticState(ph)%state0                             (0*prm%sum_N_sl+1:10*prm%sum_N_sl,:)
     stt%rho => plasticState(ph)%state                              (0*prm%sum_N_sl+1:10*prm%sum_N_sl,:)
@@ -484,7 +484,7 @@ module function plastic_nonlocal_init() result(myPlasticity)
 
 !--------------------------------------------------------------------------------------------------
 !  exit if any parameter is out of range
-    if (extmsg /= '') call IO_error(211,ext_msg=trim(extmsg))
+    if (extmsg /= '') call IO_error(211,trim(adjustl(extmsg)),emph=[1])
 
   end do
 

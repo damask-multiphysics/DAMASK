@@ -183,7 +183,7 @@ std::vector<std::uint8_t> VTI::decode_compressed(const std::string_view b64_stri
   std::size_t dst_offset = 0;
   for (std::size_t block_idx = 0; block_idx < n_blocks; ++block_idx) {
     if (src_offset + block_sizes.at(block_idx) > deflated.size())
-      IO::error(VTK_ERROR, "invalid VTI, defined size overflowing for block " + std::to_string(block_idx));
+      IO::error(VTK_ERROR, "invalid VTI, defined size overflowing for block ", block_idx);
 
     const std::size_t uncompressed_len = (block_idx + 1 == n_blocks && last_block_size > 0)
                                              ? static_cast<std::size_t>(last_block_size)
@@ -194,7 +194,7 @@ std::vector<std::uint8_t> VTI::decode_compressed(const std::string_view b64_stri
                        deflated.subspan(src_offset).data(),
                        static_cast<uLongf>(block_sizes.at(block_idx)));
     if (z != Z_OK || dst != static_cast<uLongf>(uncompressed_len))
-      IO::error(VTK_ERROR, "zlib inflate failed on block " + std::to_string(block_idx));
+      IO::error(VTK_ERROR, "zlib inflate failed on block ", block_idx);
     src_offset += block_sizes.at(block_idx);
     dst_offset += uncompressed_len;
   }

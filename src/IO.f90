@@ -51,12 +51,6 @@ module IO
 #endif
   end interface
 
-  ! For transition period
-  interface IO_error
-    module procedure IO_error_new
-    module procedure IO_error_old
-  end interface IO_error
-
   character, parameter, public :: &
     IO_ESC = achar(27), &                                                                           !< escape character
     IO_EOL = LF                                                                                     !< end of line character
@@ -144,7 +138,7 @@ function IO_read(fileName) result(fileContent)
   inquire(file = fileName, size=fileLength)
   open(newunit=fileUnit, file=fileName, access='stream',&
        status='old', position='rewind', action='read',iostat=myStat)
-  if (myStat /= 0) call IO_error(100_pI16,'cannot open file',fileName,emph=[2])
+  if (myStat /= 0) call IO_error(100,'cannot open file',fileName,emph=[2])
   allocate(character(len=fileLength)::fileContent)
   if (fileLength==0) then
     close(fileUnit)
@@ -152,7 +146,7 @@ function IO_read(fileName) result(fileContent)
   end if
 
   read(fileUnit,iostat=myStat) fileContent
-  if (myStat /= 0) call IO_error(100_pI16,'cannot read from file',fileName,emph=[2])
+  if (myStat /= 0) call IO_error(100,'cannot read from file',fileName,emph=[2])
   close(fileUnit)
 
   if (index(fileContent,CR//LF,kind=pI64) /= 0)     fileContent = CRLF2LF(fileContent)
@@ -292,7 +286,7 @@ integer function IO_strAsInt(str)
 
 
   read(str,*,iostat=readStatus) IO_strAsInt
-  if (readStatus /= 0) call IO_error(111_pI16,'cannot represent',str,'as integer',emph=[2])
+  if (readStatus /= 0) call IO_error(111,'cannot represent',str,'as integer',emph=[2])
 
 end function IO_strAsInt
 
@@ -308,7 +302,7 @@ real(pREAL) function IO_strAsReal(str)
 
 
   read(str,*,iostat=readStatus) IO_strAsReal
-  if (readStatus /= 0) call IO_error(111_pI16,'cannot represent',str,'as real',emph=[2])
+  if (readStatus /= 0) call IO_error(111,'cannot represent',str,'as real',emph=[2])
 
 end function IO_strAsReal
 
@@ -328,7 +322,7 @@ logical function IO_strAsBool(str)
   elseif (trim(adjustl(str)) == 'False' .or. trim(adjustl(str)) == 'false') then
     IO_strAsBool = .false.
   else
-    call IO_error(111_pI16,'cannot represent',str,'as boolean',emph=[2])
+    call IO_error(111,'cannot represent',str,'as boolean',emph=[2])
   end if
 
 end function IO_strAsBool
@@ -368,14 +362,12 @@ end function IO_color
 
 !--------------------------------------------------------------------------------------------------
 !> @brief Write error statements and terminate the run with exit #9xxx.
-!> @details Should become "IO_error" after completed migration.
 !--------------------------------------------------------------------------------------------------
-subroutine IO_error_new(error_ID, &
-                        info_1,info_2,info_3,info_4,info_5,info_6,info_7,info_8,info_9, &
-                        emph)
+subroutine IO_error(error_ID, &
+                    info_1,info_2,info_3,info_4,info_5,info_6,info_7,info_8,info_9, &
+                    emph)
 
-
-  integer(pI16),      intent(in) :: error_ID        ! should go back to default integer after completed migration.
+  integer,            intent(in) :: error_ID
   class(*), optional, intent(in) :: info_1,info_2,info_3,info_4,info_5,info_6,info_7,info_8,info_9
   integer, dimension(:), optional, intent(in) :: emph                                               !< which info(s) to emphasize
 
@@ -407,16 +399,8 @@ subroutine IO_error_new(error_ID, &
 
 !--------------------------------------------------------------------------------------------------
 ! errors related to the parsing of material.yaml
-    case (141)
-      msg = 'number of chunks in string differs'
-    case (142)
-      msg = 'empty list'
     case (143)
       msg = 'key error'
-    case (144)
-      msg = 'negative number systems requested'
-    case (145)
-      msg = 'too many systems requested'
     case (146)
       msg = 'number of values does not match'
     case (147)
@@ -482,22 +466,12 @@ subroutine IO_error_new(error_ID, &
 
 !------------------------------------------------------------------------------------------------
 ! errors related to YAML data
-    case (701)
-      msg = 'incorrect indent/Null value not allowed'
-    case (702)
-      msg = 'invalid use of flow YAML'
     case (703)
       msg = 'invalid YAML'
-    case (704)
-      msg = 'space expected after a colon for <key>: <value> pair'
     case (706)
       msg = 'type mismatch in YAML data node'
-    case (708)
-      msg = '"---" expected after YAML file header'
     case (709)
       msg = 'length mismatch'
-    case (710)
-      msg = 'closing quotation mark missing in string'
 
 !-------------------------------------------------------------------------------------------------
 ! errors related to the mesh solver
@@ -522,46 +496,12 @@ subroutine IO_error_new(error_ID, &
 
   end select
 
-  call panel('error',int(error_ID),msg, &
+  call panel('error',error_ID,msg, &
              info_1,info_2,info_3,info_4,info_5,info_6,info_7,info_8,info_9, &
              emph)
-  call quit(9000+int(error_ID))
+  call quit(9000+error_ID)
 
-end subroutine IO_error_new
-
-
-!--------------------------------------------------------------------------------------------------
-!> @brief Write error statements and terminate the run with exit #9xxx.
-!> @details Deprecated.
-!--------------------------------------------------------------------------------------------------
-subroutine IO_error_old(error_ID,ext_msg,label1,ID1,label2,ID2)
-
-  integer,                    intent(in) :: error_ID
-  character(len=*), optional, intent(in) :: ext_msg,label1,label2
-  integer,          optional, intent(in) :: ID1,ID2
-
-  character(len=:), allocatable :: msg_extra
-
-
-  if (.not. present(label1) .and. present(ID1)) error stop 'missing label for value 1'
-  if (.not. present(label2) .and. present(ID2)) error stop 'missing label for value 2'
-
-  msg_extra = ''
-  if (present(ext_msg)) msg_extra = msg_extra//ext_msg//IO_EOL
-  if (present(label1)) then
-    msg_extra = msg_extra//'at '//label1
-    if (present(ID1)) msg_extra = msg_extra//' '//IO_intAsStr(ID1)
-    msg_extra = msg_extra//IO_EOL
-  end if
-  if (present(label2)) then
-    msg_extra = msg_extra//'at '//label2
-    if (present(ID2)) msg_extra = msg_extra//' '//IO_intAsStr(ID2)
-    msg_extra = msg_extra//IO_EOL
-  end if
-
-  call IO_error_new(int(error_ID,pI16),msg_extra,IO_EOL)
-
-end subroutine IO_error_old
+end subroutine IO_error
 
 
 !--------------------------------------------------------------------------------------------------
@@ -602,7 +542,7 @@ end subroutine IO_warning
 
 
 !--------------------------------------------------------------------------------------------------
-!> @brief C interface to IO_error_new taking a CFI character string.
+!> @brief C interface to IO_error taking a CFI character string.
 !--------------------------------------------------------------------------------------------------
 subroutine F_IO_error(error_ID, msg) bind(C, name='F_IO_error')
 
@@ -610,7 +550,7 @@ subroutine F_IO_error(error_ID, msg) bind(C, name='F_IO_error')
   character(kind=C_CHAR,len=*), intent(in) :: msg
 
 
-  call IO_error_new(int(error_ID,pI16), msg)
+  call IO_error(int(error_ID),msg)
 
 end subroutine F_IO_error
 

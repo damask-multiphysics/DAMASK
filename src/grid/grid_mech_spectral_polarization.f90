@@ -161,7 +161,7 @@ subroutine grid_mech_spectral_polarization_init(num_grid_mech)
   if (num%itmax < 1)                                      extmsg = trim(extmsg)//' N_iter_max'
   if (num%itmin > num%itmax .or. num%itmin < 1)           extmsg = trim(extmsg)//' N_iter_min'
 
-  if (extmsg /= '') call IO_error(301,ext_msg=trim(extmsg))
+  if (extmsg /= '') call IO_error(301,trim(adjustl(extmsg)),emph=[1])
 
 !--------------------------------------------------------------------------------------------------
 ! set default and user defined options for PETSc

@@ -196,7 +196,8 @@ logical function quotedStr(line)
 
   if (scan(line(:1),IO_QUOTES,kind=pI64) == 1_pI64) then
     quotedStr = .true.
-    if (line(len(line,kind=pI64):len(line,kind=pI64)) /= line(:1)) call IO_error(710,ext_msg=line)
+    if (line(len(line,kind=pI64):len(line,kind=pI64)) /= line(:1)) &
+      call IO_error(703,'missing closing quotation mark',IO_EOL,line,emph=[3])
   end if
 
 end function quotedStr
@@ -216,7 +217,7 @@ function to_flow(mixed) result(flow)
 
 
   call to_flow_C(flow,mixed,stat)
-  if (stat /= 0_C_INT) call IO_error(703_pI16,'libyfaml parser error')
+  if (stat /= 0_C_INT) call IO_error(703,'libfyaml parser error')
 
 end function to_flow
 
@@ -374,7 +375,7 @@ subroutine skip_file_header(blck,s_blck)
     if (trim(clean(blck(s_blck:s_blck + index(blck(s_blck:),IO_EOL,kind=pI64) - 2_pI64))) == '---') then
       s_blck = s_blck + index(blck(s_blck:),IO_EOL,kind=pI64)
     else
-      call IO_error(708,ext_msg = line)
+      call IO_error(703,'expected "---" after the YAML file header',IO_EOL,line,emph=[3])
     end if
   end if
 
@@ -516,7 +517,7 @@ recursive subroutine line_isFlow(flow,s_flow,line)
     do while (s < len_trim(line,pI64))
       dict_chunk = s + find_end(line(s+1_pI64:),'}')
       if (.not. iskeyValue(line(s+1_pI64:dict_chunk-1_pI64))) &
-        call IO_error(703_pI16,'unsupported feature')
+        call IO_error(703,'unsupported feature')
       call keyValue_toFlow(flow,s_flow,line(s+1_pI64:dict_chunk-1_pI64))
       flow(s_flow:s_flow+1_pI64) = ', '
       s_flow = s_flow + 2_pI64
@@ -551,7 +552,8 @@ recursive subroutine keyValue_toFlow(flow,s_flow,line)
 
 
   col_pos = index(line,':',kind=pI64)
-  if (line(col_pos+1_pI64:col_pos+1_pI64) /= ' ') call IO_error(704,ext_msg=line)
+  if (line(col_pos+1_pI64:col_pos+1_pI64) /= ' ') &
+    call IO_error(703,'expected a whitespace after the colon in a key-value pair',IO_EOL,line,emph=[3])
   if (isFlow(line(col_pos+1_pI64:))) then
     d_flow = len_trim(adjustl(line(:col_pos)),pI64)
     flow(s_flow:s_flow+d_flow+1_pI64) = trim(adjustl(line(:col_pos)))//' '
@@ -627,9 +629,9 @@ recursive subroutine lst(blck,flow,s_blck,s_flow,offset)
         call skip_empty_lines(blck,s_blck)
         e_blck = s_blck + index(blck(s_blck:),IO_EOL,kind=pI64) - 2_pI64
         line = clean(blck(s_blck:e_blck))
-        if (trim(line) == '---') call IO_error(703_pI16,'unexpected end of file')
+        if (trim(line) == '---') call IO_error(703,'unexpected end of file')
         if (indentDepth(line) < indent .or. indentDepth(line) == indent) &
-          call IO_error(701,ext_msg=line)
+          call IO_error(703,'expected an indented list item after "-"',IO_EOL,line,emph=[3])
 
         if (isScalar(line)) then
           call line_toFlow(flow,s_flow,line)
@@ -712,15 +714,15 @@ recursive subroutine dct(blck,flow,s_blck,s_flow,offset)
       cycle
     elseif (indentDepth(line,offset) < indent) then
       if (isScalar(line) .or. isFlow(line) .and. previous_isKey) &
-        call IO_error(701,ext_msg=line)
+        call IO_error(703,'unexpected indentation in mapping',IO_EOL,line,emph=[3])
       offset = 0_pI64
       exit                                                                                          ! job done (lower level)
     elseif (indentDepth(line,offset) > indent .or. isListItem(line)) then
       offset = 0_pI64
       call decide(blck,flow,s_blck,s_flow,offset)
     else
-      if (isScalar(line)) call IO_error(701,ext_msg=line)
-      if (isFlow(line))   call IO_error(702,ext_msg=line)
+      if (isScalar(line)) call IO_error(703,'expected a key in mapping',IO_EOL,line,emph=[3])
+      if (isFlow(line))   call IO_error(703,'unexpected flow value in block mapping',IO_EOL,line,emph=[3])
 
       line = line(indentDepth(line)+1_pI64:)
       if (previous_isKey) then

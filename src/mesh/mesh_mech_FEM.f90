@@ -143,7 +143,7 @@ subroutine FEM_mechanical_init(mechBC,num_mesh)
   num_mech => num_mesh%get_dict('mechanical', defaultVal=emptyDict)
 
   num%itmax = int(num_mech%get_asInt('N_iter_max',defaultVal=250),pPETSCINT)
-  if (num%itmax <= 1_pPETSCINT) call IO_error(301,ext_msg='N_iter_max')
+  if (num%itmax <= 1_pPETSCINT) call IO_error(301,'N_iter_max',emph=[1])
 
   PETSc_options = misc_prefixOptions('-snes_type newtonls -ksp_type fgmres -ksp_max_it 25 ' // &
                                      num_mech%get_asStr('PETSc_options',defaultVal=''), &

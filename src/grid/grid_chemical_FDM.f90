@@ -101,9 +101,9 @@ subroutine grid_chemical_FDM_init(num_grid_chemical)
   num%eps_chemical_atol = num_grid_chemical%get_asReal('eps_abs_conc', defaultVal=1.0e-6_pREAL)
   num%eps_chemical_rtol = num_grid_chemical%get_asReal('eps_rel_conc', defaultVal=1.0e-6_pREAL)
 
-  if (num%itmax <= 1)                     call IO_error(301,ext_msg='itmax')
-  if (num%eps_chemical_atol <= 0.0_pREAL) call IO_error(301,ext_msg='eps_chemical_atol')
-  if (num%eps_chemical_rtol <= 0.0_pREAL) call IO_error(301,ext_msg='eps_chemical_rtol')
+  if (num%itmax <= 1)                     call IO_error(301,'itmax',emph=[1])
+  if (num%eps_chemical_atol <= 0.0_pREAL) call IO_error(301,'eps_chemical_atol',emph=[1])
+  if (num%eps_chemical_rtol <= 0.0_pREAL) call IO_error(301,'eps_chemical_rtol',emph=[1])
 
 !--------------------------------------------------------------------------------------------------
 ! set default and user defined options for PETSc
