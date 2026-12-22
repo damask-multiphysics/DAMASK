@@ -412,11 +412,12 @@ subroutine FEM_mechanical_formResidual(dm_local,delta_u_local,f_internal_vec,dum
 
   PetscDS      :: prob                                                                              ! mechanical DS
   PetscSection :: section                                                                           ! section (local)
-  real(pREAL), dimension(:),        pointer :: x_scal, pf_internal                                  ! (pointer) internal forces
+  real(pREAL), dimension(:),        pointer :: x_scal, pf_internal                                  ! (pointers) element coordinates and internal forces
   real(pREAL), dimension(cell_DoF), target  :: f_internal                                           ! array for internal forces vector
-  PetscReal,   dimension(dimPlex,dimPlex)   :: invCellJ                                             ! inverce cell jacobian
+  PetscReal,   dimension(:,:),      pointer :: invCellJ                                             ! inverse cell jacobian
 #if PETSC_VERSION_MINOR>=24
   PetscReal, dimension(:), pointer :: pCellJ, pInvCellJ, pDetJ                                      ! (pointer) cell / inverse / determinant jacobian
+  integer                          :: invCellJOffset
 #else
   PetscReal, dimension(:), pointer :: pV0, pCellJ, pInvCellJ                                        ! cell first node / jacobian / inverse jacobian
   PetscReal                        :: detJ                                                          ! jacobian determinant
@@ -428,21 +429,14 @@ subroutine FEM_mechanical_formResidual(dm_local,delta_u_local,f_internal_vec,dum
                                       dev_null                                                      ! NULL
 #endif
   PetscInt  :: cell_start, cell_end, &                                                              ! first/last+1 cell number
-               cell, qPt, basis, comp, m,i                                                          ! loop
-  PetscReal, dimension(dimPlex*dimPlex,cell_DoF) :: BMat                                            ! strain-displacement [B] matrix
-#if PETSC_VERSION_MINOR>=24
-  PetscBool :: is_simplex
-#endif
+               cell, qPt, basis, comp, m, i                                                         ! loop
+  PetscReal, dimension(dimPlex*dimPlex,cell_DoF) :: B                                               ! displacement gradient matrix
 
 
   call DMGetLocalSection(dm_local,section,err_PETSc)
   CHKERRQ(err_PETSc)
   call DMPlexGetHeightStratum(dm_local,0_pPETSCINT,cell_start,cell_end,err_PETSc)
   CHKERRQ(err_PETSc)
-#if PETSC_VERSION_MINOR>=24
-  call DMPlexIsSimplex(dm_local,is_simplex,err_PETSc)
-  CHKERRQ(err_PETSc)
-#endif
   call VecWAXPY(x_local,1.0_pREAL,delta_u_local,u_local,err_PETSc)
   CHKERRQ(err_PETSc)
   call utilities_projectDisplacementBC(x_local,u_aim_dot,params%Delta_t)                            ! enforce displacement BC
@@ -485,19 +479,19 @@ subroutine FEM_mechanical_formResidual(dm_local,delta_u_local,f_internal_vec,dum
 #endif
     CHKERRQ(err_PETSc)
 #if PETSC_VERSION_MINOR<24
-    invCellJ = reshape(pInvCellJ, shape=[dimPlex,dimPlex])
+    invCellJ(1:dimPlex,1:dimPlex) => pInvCellJ
 #endif
     do qPt = 0_pPETSCINT, nQuadrature-1_pPETSCINT
       m = cell*nQuadrature + qPt+1_pPETSCINT
-      BMat = 0.0_pREAL
+      B = 0.0_pREAL
 #if PETSC_VERSION_MINOR>=24
-      invCellJ = reshape(pInvCellJ(qPt*dimPlex**2+1_pPETSCINT:(qPt+1_pPETSCINT)*dimPlex**2), &
-                         shape=[dimPlex,dimPlex])
+      invCellJOffset = int(qPt*dimPlex**2 + 1_pPETSCINT)
+      invCellJ(1:dimPlex,1:dimPlex) => pInvCellJ(invCellJOffset:invCellJOffset+dimPlex**2-1)
 #endif
       do basis = 0_pPETSCINT, n_basis-1_pPETSCINT
         do comp = 0_pPETSCINT, dimPlex-1_pPETSCINT
           i = ((qPt*n_basis + basis)*dimPlex + comp)*dimPlex+comp
-          BMat(comp*dimPlex+1_pPETSCINT:(comp+1_pPETSCINT)*dimPlex,basis*dimPlex+comp+1_pPETSCINT) = &
+          B(comp*dimPlex+1_pPETSCINT:(comp+1_pPETSCINT)*dimPlex,basis*dimPlex+comp+1_pPETSCINT) = &
 #if PETSC_VERSION_MINOR>22
             matmul(invCellJ,tab(1)%ptr%T(2)%ptr(i*dimPlex+1_pPETSCINT:(i+1_pPETSCINT)*dimPlex))
 #else
@@ -505,7 +499,7 @@ subroutine FEM_mechanical_formResidual(dm_local,delta_u_local,f_internal_vec,dum
 #endif
         end do
       end do
-      homogenization_F(1:dimPlex,1:dimPlex,m) = reshape(matmul(BMat,x_scal),shape=[dimPlex,dimPlex], order=[2,1])
+      homogenization_F(1:dimPlex,1:dimPlex,m) = reshape(matmul(B,x_scal),shape=[dimPlex,dimPlex], order=[2,1])
     end do
 #if PETSC_VERSION_MINOR>22
     call DMPlexVecRestoreClosure(dm_local,section,x_local,cell,PETSC_NULL_INTEGER,x_scal,err_PETSc)
@@ -537,20 +531,20 @@ subroutine FEM_mechanical_formResidual(dm_local,delta_u_local,f_internal_vec,dum
 #endif
     CHKERRQ(err_PETSc)
 #if PETSC_VERSION_MINOR<24
-    invCellJ = reshape(pInvCellJ, shape=[dimPlex,dimPlex])
+    invCellJ(1:dimPlex,1:dimPlex) => pInvCellJ
 #endif
     f_internal = 0.0_pREAL
     do qPt = 0_pPETSCINT, nQuadrature-1_pPETSCINT
       m = cell*nQuadrature + qPt+1_pPETSCINT
-      BMat = 0.0_pREAL
+      B = 0.0_pREAL
 #if PETSC_VERSION_MINOR>=24
-      invCellJ = reshape(pInvCellJ(qPt*dimPlex**2+1_pPETSCINT:(qPt+1_pPETSCINT)*dimPlex**2), &
-                         shape=[dimPlex,dimPlex])
+      invCellJOffset = int(qPt*dimPlex**2 + 1_pPETSCINT)
+      invCellJ(1:dimPlex,1:dimPlex) => pInvCellJ(invCellJOffset:invCellJOffset+dimPlex**2-1)
 #endif
       do basis = 0_pPETSCINT, n_basis-1_pPETSCINT
         do comp = 0_pPETSCINT, dimPlex-1_pPETSCINT
           i = ((qPt*n_basis + basis)*dimPlex + comp)*dimPlex+comp
-          BMat(comp*dimPlex+1_pPETSCINT:(comp+1_pPETSCINT)*dimPlex,basis*dimPlex+comp+1_pPETSCINT) = &
+          B(comp*dimPlex+1_pPETSCINT:(comp+1_pPETSCINT)*dimPlex,basis*dimPlex+comp+1_pPETSCINT) = &
 #if PETSC_VERSION_MINOR>22
             matmul(invCellJ,tab(1)%ptr%T(2)%ptr(i*dimPlex+1_pPETSCINT:(i+1_pPETSCINT)*dimPlex))
 #else
@@ -563,7 +557,7 @@ subroutine FEM_mechanical_formResidual(dm_local,delta_u_local,f_internal_vec,dum
 #else
       f_internal = f_internal + abs(detJ) * qWeights(qPt+1_pPETSCINT) &
 #endif
-            * matmul(transpose(BMat), &
+            * matmul(transpose(B), &
                      reshape(transpose(homogenization_P(1:dimPlex,1:dimPlex,m)), &
                              shape=[dimPlex*dimPlex]))
     end do
@@ -601,11 +595,12 @@ subroutine FEM_mechanical_formJacobian(dm_local,delta_u_local,J,Jp,dummy,err_PET
 
   PetscDS      :: prob
   PetscSection :: section, gSection
-  PetscReal, dimension(1,         cell_DoF) :: MatB
-  PetscReal, dimension(dimPlex**2,cell_DoF) :: BMat, &                                              ! strain-displacement [B] matrix
-                                               MatA
+
+  PetscReal, dimension(dimPlex**2,cell_DoF) :: B, &                                                 ! displacement gradient matrix
+                                               dPdF_B                                               ! stress-displacement derivative, weighted by volume element
 #if PETSC_VERSION_MINOR>=24
   real(pREAL), dimension(:), pointer :: pCellJ, pInvCellJ, pDetJ                                    ! (pointer) cell / inverse / determinant jacobian
+  integer                            :: invCellJOffset
 #else
   real(pREAL), dimension(:), pointer :: pV0, pCellJ, pInvCellJ                                      ! cell first node / jacobian / inverse jacobian
   PetscReal :: detJ                                                                                 ! jacobian determinant
@@ -618,7 +613,7 @@ subroutine FEM_mechanical_formJacobian(dm_local,delta_u_local,J,Jp,dummy,err_PET
 #endif
   real(pREAL), dimension(:), pointer :: pK_e                                                        ! (pointer) element tangent stiffness
   real(pREAL), dimension(cell_DoF,cell_DoF), target :: K_e                                          ! element tangent stiffness
-  real(pREAL), dimension(dimPlex,dimPlex)         :: invCellJ                                       ! cell inverse jacobian
+  PetscReal, pointer :: invCellJ(:,:)                                                               ! cell inverse jacobian
 
   PetscInt :: cell_start, cell_end, cell, &
               qPt, basis, comp, ce, i
@@ -664,22 +659,21 @@ subroutine FEM_mechanical_formJacobian(dm_local,delta_u_local,J,Jp,dummy,err_PET
     call DMPlexComputeCellGeometryAffineFEM(dm_local,cell,pV0,pCellJ,pInvCellJ,detJ,err_PETSc)
 #endif
     CHKERRQ(err_PETSc)
-    K_e  =  0.0_pREAL
-    MatB = 0.0_pREAL
+    K_e = 0.0_pREAL
 #if PETSC_VERSION_MINOR<24
-    invCellJ = reshape(pInvCellJ, shape=[dimPlex,dimPlex])
+    invCellJ(1:dimPlex,1:dimPlex) => pInvCellJ
 #endif
     do qPt = 0_pPETSCINT, nQuadrature-1_pPETSCINT
       ce = cell*nQuadrature + qPt + 1_pPETSCINT
-      BMat = 0.0_pREAL
+      B = 0.0_pREAL
 #if PETSC_VERSION_MINOR>=24
-      invCellJ = reshape(pInvCellJ(qPt*dimPlex**2+1_pPETSCINT:(qPt+1_pPETSCINT)*dimPlex**2), &
-                         shape=[dimPlex,dimPlex])
+      invCellJOffset = int(qPt*dimPlex**2 + 1_pPETSCINT)
+      invCellJ(1:dimPlex,1:dimPlex) => pInvCellJ(invCellJOffset:invCellJOffset+dimPlex**2-1)
 #endif
       do basis = 0_pPETSCINT, n_basis-1_pPETSCINT
         do comp = 0_pPETSCINT, dimPlex-1_pPETSCINT
           i = ((qPt*n_basis + basis)*dimPlex + comp)*dimPlex + comp
-          BMat(comp*dimPlex+1_pPETSCINT:(comp+1_pPETSCINT)*dimPlex,basis*dimPlex+comp+1_pPETSCINT) = &
+          B(comp*dimPlex+1_pPETSCINT:(comp+1_pPETSCINT)*dimPlex,basis*dimPlex+comp+1_pPETSCINT) = &
 #if PETSC_VERSION_MINOR>22
             matmul(invCellJ,tab(1)%ptr%T(2)%ptr(i*dimPlex+1_pPETSCINT:(i+1_pPETSCINT)*dimPlex))
 #else
@@ -688,15 +682,15 @@ subroutine FEM_mechanical_formJacobian(dm_local,delta_u_local,J,Jp,dummy,err_PET
         end do
       end do
 #if PETSC_VERSION_MINOR>=24
-      MatA = qWeights(qPt+1_pPETSCINT) * pDetJ(qPt+1_pPETSCINT) &
+      dPdF_B = qWeights(qPt+1_pPETSCINT) * pDetJ(qPt+1_pPETSCINT) &
 #else
-      MatA = qWeights(qPt+1_pPETSCINT) * abs(detJ) &
+      dPdF_B = qWeights(qPt+1_pPETSCINT) * abs(detJ) &
 #endif
            * matmul(reshape(reshape(homogenization_dPdF(1:dimPlex,1:dimPlex,1:dimPlex,1:dimPlex,ce), &
                                     shape=[dimPlex,dimPlex,dimPlex,dimPlex], order=[2,1,4,3]), &
-                            shape=[dimPlex*dimPlex,dimPlex*dimPlex]),BMat)
+                            shape=[dimPlex*dimPlex,dimPlex*dimPlex]),B)
 
-      K_e = K_e + matmul(transpose(BMat),MatA)
+      K_e = K_e + matmul(transpose(B),dPdF_B)
     end do
     K_e = K_e + eps*math_eye(int(cell_DoF))
     pK_e(1:cell_DoF**2) => K_e
